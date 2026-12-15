@@ -3,28 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Delivery Partner Login — Farm Direct</title>
-  <meta name="description" content="Dedicated delivery driver portal for Farm Direct. View assigned shipments, update trip progress, and share live tracking.">
+  <title>Partner Driver Login — Farm Direct</title>
+  <meta name="description" content="Sign in to the Farm Direct Partner Driver Portal to manage assigned produce pickups, update delivery statuses, and submit handover proofs.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="style.css">
   <style>
-    .driver-auth-badge {
+    .driver-portal-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 12px;
-      background: rgba(217, 119, 6, 0.12);
-      color: #B45309;
-      border: 1px solid rgba(217, 119, 6, 0.3);
+      padding: 5px 12px;
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
       border-radius: 9999px;
-      font-size: 0.8rem;
+      font-size: 11.5px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       margin-bottom: 12px;
     }
-    .driver-auth-card {
+    .driver-login-card {
       border-top: 4px solid #D97706;
+    }
+    .driver-remember-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 18px;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+    .driver-remember-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .driver-remember-label input {
+      width: auto;
+      margin: 0;
+      accent-color: #143D2B;
+    }
+    .driver-help-note {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: var(--bg-app);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      color: var(--ink-soft);
+      line-height: 1.45;
+      text-align: center;
     }
   </style>
 </head>
@@ -33,7 +66,7 @@
   <header class="auth-compact-header">
     <div class="auth-compact-container">
       <a href="index.html" class="brand-link" aria-label="Farm Direct Home">
-        <div class="brand-icon">
+        <div class="brand-icon" style="background:linear-gradient(135deg, #143D2B, #2E7D32);">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <path d="M12 2a10 10 0 0 1 10 10c0 5.5-4.5 10-10 10S2 17.5 2 12A10 10 0 0 1 12 2z"/>
             <path d="M7 13c3 0 7-2 9-8-2 6-4 9-9 9z"/>
@@ -42,7 +75,7 @@
         </div>
         <div class="brand-meta">
           <span class="brand-title">Farm Direct</span>
-          <span class="brand-tagline">Logistics & Delivery Fleet</span>
+          <span class="brand-tagline">Partner Driver Portal</span>
         </div>
       </a>
       <div class="auth-compact-actions">
@@ -59,58 +92,74 @@
             <option value="mr">मराठी (Marathi)</option>
           </select>
         </div>
-        <a href="login.html" class="nav-button">User Login</a>
+        <a href="login.html" class="nav-button">Buyer &amp; Farmer Login</a>
       </div>
     </div>
   </header>
 
   <main class="auth-main-content">
-    <div class="auth-card driver-auth-card">
+    <div class="auth-card driver-login-card">
       <div class="auth-header">
-        <div class="driver-auth-badge">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <div class="driver-portal-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
             <rect x="1" y="3" width="15" height="13"></rect>
             <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
             <circle cx="5.5" cy="18.5" r="2.5"></circle>
             <circle cx="18.5" cy="18.5" r="2.5"></circle>
           </svg>
-          <span>Delivery Fleet</span>
+          <span>Logistics &amp; Fleet Console</span>
         </div>
 
         <h2>Partner Driver Portal</h2>
-        <p class="tagline">Sign in to manage pickups, deliver fresh farm orders, and track earnings</p>
+        <p class="tagline">Welcome back. Sign in to view assigned farm pickups, update live shipment progress, or inspect fleet activity as an Administrator.</p>
       </div>
 
-      <form id="driverLoginForm">
+      <div id="driverLoginAlert" class="auth-alert-box" role="alert" aria-live="polite"></div>
+
+      <form id="driverLoginForm" novalidate>
         <div class="input-group">
-          <label class="field-label" for="driverEmail">Driver Registered Email</label>
+          <label class="field-label" for="driverEmail">Email Address *</label>
           <input type="email" id="driverEmail" placeholder="driver@logistics.farmdirect" required autocomplete="email">
         </div>
 
         <div class="input-group">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label class="field-label" for="driverPassword" style="margin-bottom:0;">Password</label>
-          </div>
-          <div class="password-input-wrap" style="margin-top:6px;">
-            <input type="password" id="driverPassword" placeholder="Enter password" required autocomplete="current-password">
-            <button type="button" class="password-toggle-btn" id="toggleDriverPasswordBtn" aria-label="Toggle password visibility">
-              <svg id="driverEyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <label class="field-label" for="driverPassword">Password *</label>
+          <div class="password-input-wrap">
+            <input type="password" id="driverPassword" placeholder="Enter your password" required autocomplete="current-password">
+            <button type="button" class="password-toggle-btn" id="toggleDriverPasswordBtn" aria-label="Show password">
+              <svg id="driverEyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="driverEyeClosed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
               </svg>
             </button>
           </div>
         </div>
 
-        <button type="submit" class="btn-primary" id="driverLoginBtn" style="margin-top:14px; width:100%; background: #D97706; border-color: #B45309;">
-          Sign In to Driver Console
+        <div class="driver-remember-row">
+          <label class="driver-remember-label" for="rememberDriverEmail">
+            <input type="checkbox" id="rememberDriverEmail">
+            <span>Remember my email on this device</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn-primary" id="driverLoginBtn" style="width:100%; background:#143D2B; border-color:#143D2B;">
+          Sign In to Driver Portal
         </button>
-        
-        <p class="auth-switch" style="margin-top:20px; font-size:0.85rem; color:var(--ink-soft);">
-          Not a delivery partner? <a href="login.html">Buyer & Farmer Login</a><br>
-          Need to register as a partner? Contact platform administration.
-        </p>
       </form>
+
+      <div class="driver-help-note">
+        Account activation or password recovery requires verification by a Farm Direct Administrator.
+        <br>Authorized Admins may sign in here to inspect logistics operations.
+      </div>
+
+      <p class="auth-switch" style="margin-top:18px;">
+        Buyer or Farmer? <a href="login.html">Standard Login</a> ·
+        <a href="admin-login.html">Admin Console Login</a>
+      </p>
     </div>
   </main>
 
@@ -120,7 +169,9 @@
       <span class="footer-sep">·</span>
       <a href="index.html">Home</a>
       <span class="footer-sep">·</span>
-      <a href="login.html">User Portal</a>
+      <a href="login.html">Marketplace Login</a>
+      <span class="footer-sep">·</span>
+      <a href="admin-login.html">Admin Portal</a>
     </div>
   </footer>
 
@@ -128,62 +179,137 @@
   <script src="ui.js"></script>
   <script src="i18n.js"></script>
   <script>
-    // Password toggle
-    const toggleBtn = document.getElementById('toggleDriverPasswordBtn');
-    const pwdInput = document.getElementById('driverPassword');
-    if (toggleBtn && pwdInput) {
-      toggleBtn.addEventListener('click', () => {
-        const isPwd = pwdInput.type === 'password';
-        pwdInput.type = isPwd ? 'text' : 'password';
-      });
-    }
+    (function () {
+      'use strict';
 
-    // Driver login form handler
-    const driverForm = document.getElementById('driverLoginForm');
-    if (driverForm) {
-      driverForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = document.getElementById('driverEmail').value.trim();
-        const password = document.getElementById('driverPassword').value;
-        const btn = document.getElementById('driverLoginBtn');
+      const emailEl = document.getElementById('driverEmail');
+      const pwdEl = document.getElementById('driverPassword');
+      const rememberEl = document.getElementById('rememberDriverEmail');
+      const alertBox = document.getElementById('driverLoginAlert');
+      const toggleBtn = document.getElementById('toggleDriverPasswordBtn');
+      const eyeOpen = document.getElementById('driverEyeOpen');
+      const eyeClosed = document.getElementById('driverEyeClosed');
+      const form = document.getElementById('driverLoginForm');
+      const submitBtn = document.getElementById('driverLoginBtn');
 
-        setLoading(btn, true);
+      const REMEMBER_KEY = 'fd_driver_remember_email';
+      const savedEmail = localStorage.getItem(REMEMBER_KEY);
+      if (savedEmail && emailEl && rememberEl) {
+        emailEl.value = savedEmail;
+        rememberEl.checked = true;
+      }
 
-        try {
-          const authUrl = (typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : (window.API_URL || 'http://localhost:5000/api')) + '/auth/login';
-          const res = await fetch(authUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
-          });
+      // If already signed in with valid authorized role, offer quick notice / redirect cleanly
+      try {
+        const existingToken = localStorage.getItem('token');
+        const existingUser = JSON.parse(localStorage.getItem('user') || 'null');
+        if (existingToken && existingUser && ['delivery_partner', 'admin', 'super_admin'].includes(existingUser.role)) {
+          if (alertBox) {
+            alertBox.className = 'auth-alert-box info';
+            alertBox.innerHTML = `Already signed in as <strong>${existingUser.name || existingUser.email}</strong> (${existingUser.role.replace('_', ' ')}). <a href="delivery-dashboard.html" style="font-weight:700; text-decoration:underline; color:#1E40AF;">Open Partner Driver Dashboard →</a>`;
+          }
+        }
+      } catch (_) {}
 
-          const data = await res.json();
+      function showAlert(message, type) {
+        if (!alertBox) return;
+        alertBox.className = 'auth-alert-box ' + (type || 'error');
+        alertBox.textContent = message;
+      }
 
-          if (res.ok) {
+      if (toggleBtn && pwdEl) {
+        toggleBtn.addEventListener('click', () => {
+          const reveal = pwdEl.type === 'password';
+          pwdEl.type = reveal ? 'text' : 'password';
+          toggleBtn.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+          if (eyeOpen && eyeClosed) {
+            eyeOpen.style.display = reveal ? 'none' : 'inline';
+            eyeClosed.style.display = reveal ? 'inline' : 'none';
+          }
+        });
+      }
+
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (alertBox) {
+            alertBox.className = 'auth-alert-box';
+            alertBox.textContent = '';
+          }
+
+          const email = emailEl ? emailEl.value.trim() : '';
+          const password = pwdEl ? pwdEl.value : '';
+
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showAlert('Please enter a valid registered email address.', 'error');
+            if (emailEl) emailEl.focus();
+            return;
+          }
+          if (!password) {
+            showAlert('Please enter your password.', 'error');
+            if (pwdEl) pwdEl.focus();
+            return;
+          }
+
+          if (rememberEl && rememberEl.checked) {
+            localStorage.setItem(REMEMBER_KEY, email);
+          } else {
+            localStorage.removeItem(REMEMBER_KEY);
+          }
+
+          setLoading(submitBtn, true);
+
+          try {
+            const baseApi = typeof API_BASE_URL !== 'undefined'
+              ? API_BASE_URL
+              : (window.API_URL || 'https://farm-direct-backend-p7zu.onrender.com/api');
+
+            const res = await fetch(`${baseApi}/auth/login`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password })
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+              showAlert(data.error || 'Invalid email or password.', 'error');
+              setLoading(submitBtn, false);
+              return;
+            }
+
             const role = data.user && data.user.role;
             if (role !== 'delivery_partner' && role !== 'admin' && role !== 'super_admin') {
-              showToast('Access restricted to Delivery Partners. Please use the standard login.', 'error');
-              setLoading(btn, false);
+              showAlert('Access denied: This portal is restricted to active Delivery Partners and Platform Administrators. Farmers and Buyers should use the standard login page.', 'error');
+              setLoading(submitBtn, false);
+              return;
+            }
+
+            if (data.user.status && data.user.status !== 'active') {
+              showAlert(`Your account is currently '${data.user.status}'. Contact platform administration for activation.`, 'error');
+              setLoading(submitBtn, false);
               return;
             }
 
             localStorage.setItem('token', data.token);
             localStorage.setItem('user', JSON.stringify(data.user));
-            showToast('Welcome, partner! Loading delivery console...', 'success');
+            showToast(
+              role === 'delivery_partner'
+                ? 'Signed in! Loading Partner Driver Dashboard...'
+                : 'Authenticated via Admin Access! Opening Driver Portal...',
+              'success'
+            );
             setTimeout(() => {
               window.location.href = 'delivery-dashboard.html';
-            }, 800);
-          } else {
-            showToast(data.error || 'Login failed', 'error');
-            setLoading(btn, false);
+            }, 650);
+          } catch (err) {
+            console.error('Driver portal login error:', err);
+            showAlert('Could not connect to authentication server. Please verify your internet connection and try again.', 'error');
+            setLoading(submitBtn, false);
           }
-        } catch (err) {
-          console.error('Driver login error:', err);
-          showToast('Could not reach backend service. Check connection.', 'error');
-          setLoading(btn, false);
-        }
-      });
-    }
+        });
+      }
+    })();
   </script>
 </body>
 </html>

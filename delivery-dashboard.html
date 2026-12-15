@@ -3,101 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Delivery Partner Console — Farm Direct</title>
-  <meta name="description" content="Dedicated delivery driver portal for Farm Direct. Manage pickups, update live route status, and share GPS tracking.">
+  <title>Partner Driver Portal — Farm Direct</title>
+  <meta name="description" content="Farm Direct Partner Driver Portal for managing assigned farm produce pickups, delivery status updates, live GPS tracking, and delivery proof.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="style.css">
-  <!-- Leaflet CSS for Map Preview -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-  <style>
-    .driver-status-card {
-      background: #FFFFFF;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 20px;
-      margin-bottom: 24px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      box-shadow: var(--shadow-sm);
-    }
-    .driver-badge-live {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 12px;
-      border-radius: 9999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-    }
-    .driver-badge-live.active {
-      background: #DCFCE7;
-      color: #15803D;
-      border: 1px solid #86EFAC;
-    }
-    .driver-badge-live.inactive {
-      background: #F1F5F9;
-      color: #64748B;
-      border: 1px solid #CBD5E1;
-    }
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #15803D;
-      display: inline-block;
-      animation: pulse 1.5s infinite;
-    }
-    @keyframes pulse {
-      0% { transform: scale(0.9); opacity: 0.8; }
-      50% { transform: scale(1.3); opacity: 1; }
-      100% { transform: scale(0.9); opacity: 0.8; }
-    }
-    .delivery-order-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px;
-      margin-bottom: 16px;
-      transition: var(--transition);
-    }
-    .delivery-order-card:hover {
-      border-color: #D97706;
-      box-shadow: var(--shadow-md);
-    }
-    .delivery-step-btn {
-      padding: 8px 14px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 0.85rem;
-      cursor: pointer;
-      border: none;
-      transition: var(--transition);
-    }
-    #deliveryMap {
-      height: 280px;
-      width: 100%;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border);
-      margin-top: 14px;
-      z-index: 1;
-    }
-  </style>
 </head>
 <body class="dashboard-body">
   <div class="dashboard-layout">
-    
+
     <!-- Mobile Drawer Backdrop -->
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- Fixed Left Sidebar -->
+    <!-- Persistent Left Sidebar (Aligned with Farmer / Buyer Dashboards) -->
     <aside class="app-sidebar" id="appSidebar">
       <!-- Sidebar Brand Header -->
       <div class="sidebar-header">
         <a href="delivery-dashboard.html" class="brand-link">
-          <div class="brand-icon" style="background:#D97706;">
+          <div class="brand-icon" style="background:linear-gradient(135deg, #D97706, #B45309);">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <rect x="1" y="3" width="15" height="13"></rect>
               <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
@@ -107,7 +30,7 @@
           </div>
           <div class="brand-meta">
             <span class="brand-title">Farm Direct</span>
-            <span class="brand-tagline">Logistics Partner</span>
+            <span class="brand-tagline">Partner Driver</span>
           </div>
         </a>
         <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse / Expand Sidebar" aria-label="Toggle sidebar width">
@@ -117,23 +40,37 @@
         </button>
       </div>
 
-      <!-- Navigation Menu -->
-      <nav class="sidebar-nav">
+      <!-- Scrollable Navigation Menu -->
+      <nav class="sidebar-nav" aria-label="Partner Driver Navigation">
         <div class="nav-group">
           <span class="nav-group-label">Deliveries</span>
-          
-          <button class="nav-item active" id="navDriverActive" onclick="showDriverSection('driverActiveView', 'Active Shipments', 'navDriverActive')">
+
+          <button class="nav-item active" id="navDriverOverview" data-tooltip="Overview" onclick="showDriverSection('driverOverviewView', 'Overview', 'navDriverOverview')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+              </svg>
+            </span>
+            <span class="nav-item-label">Overview</span>
+          </button>
+
+          <button class="nav-item" id="navDriverActive" data-tooltip="Assigned Deliveries" onclick="showDriverSection('driverActiveView', 'Assigned Deliveries', 'navDriverActive')">
             <span class="nav-item-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="1" y="3" width="15" height="13"></rect>
                 <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                <circle cx="18.5" cy="18.5" r="2.5"></circle>
               </svg>
             </span>
-            <span class="nav-item-label">Active Shipments</span>
+            <span class="nav-item-label">Assigned Deliveries</span>
             <span class="nav-item-badge" id="activeShipmentBadge">0</span>
           </button>
 
-          <button class="nav-item" id="navDriverAvailable" onclick="showDriverSection('driverAvailableView', 'Available Pickup Orders', 'navDriverAvailable')">
+          <button class="nav-item" id="navDriverAvailable" data-tooltip="Available Pickups" onclick="showDriverSection('driverAvailableView', 'Available Pickups', 'navDriverAvailable')">
             <span class="nav-item-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
@@ -141,10 +78,11 @@
                 <line x1="8" y1="12" x2="16" y2="12"></line>
               </svg>
             </span>
-            <span class="nav-item-label">Available Orders</span>
+            <span class="nav-item-label">Available Pickups</span>
+            <span class="nav-item-badge" id="availableOrdersBadge">0</span>
           </button>
 
-          <button class="nav-item" id="navDriverCompleted" onclick="showDriverSection('driverCompletedView', 'Completed Trips & History', 'navDriverCompleted')">
+          <button class="nav-item" id="navDriverCompleted" data-tooltip="Delivery History" onclick="showDriverSection('driverCompletedView', 'Delivery History', 'navDriverCompleted')">
             <span class="nav-item-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="20 6 9 17 4 12"></polyline>
@@ -155,9 +93,19 @@
         </div>
 
         <div class="nav-group">
-          <span class="nav-group-label">Support</span>
+          <span class="nav-group-label">Account &amp; Support</span>
 
-          <button class="nav-item" id="navDriverSupport" onclick="showDriverSection('driverSupportView', 'Report Issue or Dispute', 'navDriverSupport')">
+          <button class="nav-item" id="navDriverProfile" data-tooltip="My Profile" onclick="showDriverSection('driverProfileView', 'Partner Profile', 'navDriverProfile')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
+            <span class="nav-item-label">Driver Profile</span>
+          </button>
+
+          <button class="nav-item" id="navDriverSupport" data-tooltip="Report Issue" onclick="showDriverSection('driverSupportView', 'Report Issue', 'navDriverSupport')">
             <span class="nav-item-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -165,246 +113,376 @@
             </span>
             <span class="nav-item-label">Report Issue</span>
           </button>
+
+          <button class="nav-item" id="navDriverAdminReturn" data-tooltip="Admin Console" style="display:none;" onclick="window.location.href='admin-dashboard.html'">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </span>
+            <span class="nav-item-label" style="color:#143D2B; font-weight:700;">Admin Console ↗</span>
+          </button>
+
+          <button class="nav-item" id="navDriverLogout" data-tooltip="Sign Out" onclick="handleDriverLogout()">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+            </span>
+            <span class="nav-item-label" style="color:var(--danger);">Sign Out</span>
+          </button>
         </div>
       </nav>
 
-      <!-- Sidebar Footer / Logout -->
-      <div class="sidebar-footer" style="padding: 16px; border-top: 1px solid var(--border);">
-        <button class="btn-secondary" style="width:100%;" onclick="handleDriverLogout()">
+      <!-- Pinned Sidebar User Footer -->
+      <div class="sidebar-footer">
+        <div class="sidebar-user" onclick="showDriverSection('driverProfileView', 'Partner Profile', 'navDriverProfile')" style="cursor:pointer;">
+          <div class="user-avatar driver" id="sidebarDriverAvatar">DP</div>
+          <div class="sidebar-user-details">
+            <span class="sidebar-user-name" id="sidebarDriverName">Partner Driver</span>
+            <span class="sidebar-user-role" id="sidebarDriverRole">Delivery Partner</span>
+          </div>
+        </div>
+        <button class="sidebar-logout-btn" id="sidebarLogoutBtn" title="Sign Out" aria-label="Sign Out" onclick="handleDriverLogout()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>
             <line x1="21" y1="12" x2="9" y2="12"></line>
           </svg>
-          <span style="margin-left:8px;">Sign Out</span>
         </button>
       </div>
     </aside>
 
-    <!-- Main Content Shell -->
-    <div class="dashboard-main">
-      <!-- Top Navbar -->
-      <header class="top-nav">
-        <div class="nav-left">
-          <button class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation drawer">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <!-- Main Content Wrapper (Margin offset matches sidebar cleanly) -->
+    <div class="main-wrapper">
+
+      <!-- Sticky Top Header -->
+      <header class="top-header" id="topHeader">
+        <div class="header-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Navigation Drawer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <div class="page-title-wrap">
-            <h1 class="page-title" id="driverPageTitle">Active Shipments</h1>
-            <div class="breadcrumb">
-              <a href="delivery-dashboard.html">Fleet</a>
-              <span class="sep">/</span>
-              <span id="driverBreadcrumb">Active Shipments</span>
-            </div>
+          <div class="header-breadcrumbs">
+            <span class="breadcrumb-root">Partner Driver Portal</span>
+            <span class="breadcrumb-separator">/</span>
+            <span class="breadcrumb-current" id="driverBreadcrumb">Overview</span>
           </div>
         </div>
 
-        <div class="nav-right">
-          <!-- Language Selector -->
+        <div class="header-right">
+          <span id="headerAdminModeBadge" class="admin-access-pill" style="display:none; background:#143D2B; color:#FFFFFF; border-color:#143D2B;">
+            🛡️ Admin Access
+          </span>
+
           <div class="lang-selector-wrap" title="Select Language">
             <svg class="lang-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="2" y1="12" x2="22" y2="12"></line>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z"></path>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
             </svg>
-            <select class="fd-language-selector" id="languageSelect" onchange="FD_I18N.setLanguage(this.value)">
+            <select class="fd-language-selector" id="languageSelect" aria-label="Select Language" onchange="FD_I18N.setLanguage(this.value)">
               <option value="en">English</option>
               <option value="hi">हिन्दी (Hindi)</option>
               <option value="mr">मराठी (Marathi)</option>
             </select>
           </div>
 
-          <!-- Driver Profile Badge -->
-          <div class="user-profile-badge" style="display:flex; align-items:center; gap:8px;">
-            <div style="text-align:right;">
-              <strong id="driverPartnerName" style="font-size:0.9rem; display:block;">Partner Driver</strong>
-              <span style="font-size:0.75rem; color:#B45309;" id="driverVehicleSummary">Mini Truck</span>
-            </div>
-            <div style="width:38px; height:38px; border-radius:50%; background:#D97706; color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:700;">
-              🚚
+          <div class="user-profile-trigger" style="cursor:pointer;" onclick="showDriverSection('driverProfileView', 'Partner Profile', 'navDriverProfile')">
+            <div class="user-avatar driver" id="headerDriverAvatar">DP</div>
+            <div class="user-meta-preview">
+              <span class="user-preview-name" id="driverPartnerName">Partner Driver</span>
+              <span class="user-preview-role" id="driverVehicleSummary">Fleet Partner</span>
             </div>
           </div>
         </div>
       </header>
 
-      <!-- Main Body Container -->
-      <main class="content-container">
-        
-        <!-- LIVE GPS TRACKING CONTROLLER CARD -->
-        <div class="driver-status-card">
+      <!-- Main Page Container -->
+      <main class="page-container">
+
+        <!-- ADMIN ACCESS BANNER (Visible only for authenticated admin / super_admin) -->
+        <div id="adminPortalBanner" class="admin-inspection-banner" style="display:none;">
           <div>
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
-              <h3 style="margin:0;">Live Location Broadcast</h3>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
+              <span class="admin-access-pill">🛡️ Admin Access Mode</span>
+              <strong style="font-size:15px;">Platform Fleet &amp; Driver Portal Inspection</strong>
+            </div>
+            <p style="margin:0; font-size:13px; color:rgba(255,255,255,0.86);">
+              You are viewing this portal with administrative credentials without requiring a driver profile. Live driver actions (GPS telemetry &amp; claiming pickups) remain reserved for delivery partner accounts.
+            </p>
+          </div>
+          <a href="admin-dashboard.html" class="btn-secondary btn-small" style="background:#FFFFFF; color:#143D2B; border-color:#FFFFFF; white-space:nowrap;">
+            ← Back to Admin Console
+          </a>
+        </div>
+
+        <!-- LIVE GPS BROADCAST CARD -->
+        <div class="driver-telemetry-card" id="driverGpsCard">
+          <div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
+              <h3 style="margin:0; font-size:16px; color:var(--primary);">Live Location Broadcast</h3>
               <span class="driver-badge-live inactive" id="gpsStatusBadge">
                 <span class="pulse-dot" style="background:#94A3B8;"></span> Offline
               </span>
             </div>
-            <p style="margin:0; font-size:0.88rem; color:var(--ink-soft);">
-              Share real-time GPS telemetry so buyers and farmers can see live delivery milestones on their tracking map.
+            <p id="gpsCardDesc" style="margin:0; font-size:13px; color:var(--ink-soft);">
+              Share GPS location during active deliveries so buyers and farmers can follow shipment progress.
             </p>
-            <div id="gpsCoordsText" style="font-size:0.8rem; font-family:monospace; color:var(--ink-muted); margin-top:4px;">
+            <div id="gpsCoordsText" style="font-size:12px; font-family:monospace; color:var(--ink-muted); margin-top:4px;">
               GPS: Standby
             </div>
           </div>
           <div>
-            <button class="btn-primary" id="btnToggleGps" onclick="toggleGpsTracking()" style="background:#D97706; border-color:#B45309;">
+            <button type="button" class="btn-primary" id="btnToggleGps" onclick="toggleGpsTracking()" style="background:#D97706; border-color:#B45309; white-space:nowrap;">
               Start Sharing Live GPS
             </button>
           </div>
         </div>
 
-        <!-- SECTION 1: ACTIVE SHIPMENTS -->
-        <section id="driverActiveView" class="dashboard-view active">
+        <!-- SECTION 1: OVERVIEW -->
+        <section id="driverOverviewView" class="page-view active">
+          <div class="section-title-row">
+            <div>
+              <h2>Logistics Overview</h2>
+              <p>Quick snapshot of your assigned shipments, unassigned ready pickups, and completed trips.</p>
+            </div>
+            <button type="button" class="btn-secondary btn-small" onclick="refreshDriverPortalData()">↻ Refresh Data</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#FEF3C7; color:#B45309;">🚚</div>
+              <div class="stat-meta">
+                <span class="stat-label">Active Shipments</span>
+                <span class="stat-value" id="statActiveDeliveries">0</span>
+                <span class="stat-hint">Assigned / In Transit</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#EFF6FF; color:#1D4ED8;">📦</div>
+              <div class="stat-meta">
+                <span class="stat-label">Available Pickups</span>
+                <span class="stat-value" id="statAvailableOrders">0</span>
+                <span class="stat-hint">Confirmed orders ready</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#DEF7EC; color:#03543F;">✓</div>
+              <div class="stat-meta">
+                <span class="stat-label">Completed Trips</span>
+                <span class="stat-value" id="statCompletedTrips">0</span>
+                <span class="stat-hint">Delivered &amp; verified</span>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon" style="background:#F3F4F6; color:#143D2B;">🛡️</div>
+              <div class="stat-meta">
+                <span class="stat-label">Account Access</span>
+                <span class="stat-value" id="statAccountMode" style="font-size:18px;">Active</span>
+                <span class="stat-hint" id="statAccountHint">Verified Partner</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-box" style="margin-top:20px;">
+            <div class="section-title-row" style="margin-bottom:14px;">
+              <div>
+                <h3 style="margin:0; font-size:17px;">Current Active Shipments</h3>
+                <p style="margin:2px 0 0; font-size:12.5px; color:var(--ink-soft);">Update shipment status or handover proof directly below.</p>
+              </div>
+              <button type="button" class="btn-secondary btn-small" onclick="showDriverSection('driverActiveView', 'Assigned Deliveries', 'navDriverActive')">
+                View Full List &amp; Map →
+              </button>
+            </div>
+            <div id="overviewActivePreview">
+              <div style="text-align:center; padding:24px; color:var(--ink-soft);">Loading assigned shipments...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: ASSIGNED DELIVERIES & MAP -->
+        <section id="driverActiveView" class="page-view">
+          <div class="section-title-row">
+            <div>
+              <h2>Assigned Deliveries</h2>
+              <p>Farm pickup coordinates, customer delivery details, and stage-by-stage delivery updates.</p>
+            </div>
+            <button type="button" class="btn-secondary btn-small" onclick="loadDriverActiveDeliveries()">↻ Refresh</button>
+          </div>
+
           <div id="activeShipmentsList">
-            <p style="text-align:center; padding:30px; color:var(--ink-soft);">Loading assigned deliveries...</p>
+            <div class="card-box" style="text-align:center; padding:32px; color:var(--ink-soft);">Loading assigned deliveries...</div>
           </div>
 
-          <!-- Interactive Trip Map Preview -->
-          <div class="card" style="margin-top:20px;">
-            <div class="card-header">
-              <h3>Live Navigation Route Map</h3>
-              <p>Visual route map between pickup farm, current vehicle location, and delivery destination.</p>
+          <div class="card-box" style="margin-top:20px;">
+            <h3 style="margin:0 0 4px 0; font-size:17px;">Live Navigation Route Map</h3>
+            <p style="margin:0 0 10px 0; font-size:13px; color:var(--ink-soft);">Current vehicle position plotted on OpenStreetMap during live location broadcast.</p>
+            <div id="deliveryMap"></div>
+          </div>
+        </section>
+
+        <!-- SECTION 3: AVAILABLE PICKUP ORDERS -->
+        <section id="driverAvailableView" class="page-view">
+          <div class="section-title-row">
+            <div>
+              <h2>Available Pickup Orders</h2>
+              <p>Confirmed farm orders waiting for a delivery partner assignment. Private customer contacts unlock only after assignment.</p>
             </div>
-            <div class="card-body">
-              <div id="deliveryMap"></div>
+            <button type="button" class="btn-secondary btn-small" onclick="loadDriverAvailableOrders()">↻ Refresh</button>
+          </div>
+
+          <div class="card-box">
+            <div class="table-responsive">
+              <table class="data-table" id="availableOrdersTable">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Produce</th>
+                    <th>Pickup Area</th>
+                    <th>Delivery Area</th>
+                    <th>Order Value</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="6" style="text-align:center; padding:20px;">Loading available orders...</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
 
-        <!-- SECTION 2: AVAILABLE PICKUP ORDERS -->
-        <section id="driverAvailableView" class="dashboard-view">
-          <div class="card">
-            <div class="card-header">
-              <h3>Orders Ready for Delivery Assignment</h3>
-              <p>Fresh farm orders confirmed by farmers that are waiting for delivery partner pickup.</p>
+        <!-- SECTION 4: DELIVERY HISTORY -->
+        <section id="driverCompletedView" class="page-view">
+          <div class="section-title-row">
+            <div>
+              <h2>Delivery History</h2>
+              <p>Completed deliveries and handover records.</p>
             </div>
-            <div class="card-body">
-              <div class="table-responsive">
-                <table class="data-table" id="availableOrdersTable">
-                  <thead>
-                    <tr>
-                      <th>Order ID</th>
-                      <th>Produce</th>
-                      <th>Pickup Location</th>
-                      <th>Delivery Destination</th>
-                      <th>Total Value</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td colspan="6" style="text-align:center; padding:20px;">Loading available orders...</td></tr>
-                  </tbody>
-                </table>
+            <button type="button" class="btn-secondary btn-small" onclick="loadDriverCompletedTrips()">↻ Refresh</button>
+          </div>
+
+          <div class="card-box">
+            <div class="table-responsive">
+              <table class="data-table" id="completedTripsTable">
+                <thead>
+                  <tr>
+                    <th>Assignment</th>
+                    <th>Order ID</th>
+                    <th>Produce</th>
+                    <th>Delivered To</th>
+                    <th>Delivered At</th>
+                    <th>Handover Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="6" style="text-align:center; padding:20px;">Loading delivery history...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: PARTNER PROFILE -->
+        <section id="driverProfileView" class="page-view">
+          <div class="section-title-row">
+            <div>
+              <h2>Portal Account &amp; Vehicle Profile</h2>
+              <p>Live account standing and logistics credentials synchronized from the Farm Direct backend.</p>
+            </div>
+          </div>
+
+          <div class="card-box" id="driverProfileCard" style="max-width:720px;">
+            <div style="text-align:center; padding:24px; color:var(--ink-soft);">Loading profile details...</div>
+          </div>
+        </section>
+
+        <!-- SECTION 6: REPORT ISSUE -->
+        <section id="driverSupportView" class="page-view">
+          <div class="section-title-row">
+            <div>
+              <h2>Report Delivery Issue</h2>
+              <p>Notify platform administration about route delays, vehicle breakdown, or recipient issues.</p>
+            </div>
+          </div>
+
+          <div class="card-box" style="max-width:620px;">
+            <form id="driverIssueForm">
+              <div class="input-group">
+                <label class="field-label" for="issueOrderId">Related Order ID *</label>
+                <input type="number" id="issueOrderId" placeholder="e.g. 102" required>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- SECTION 3: COMPLETED TRIPS -->
-        <section id="driverCompletedView" class="dashboard-view">
-          <div class="card">
-            <div class="card-header">
-              <h3>Delivered Trips History</h3>
-              <p>Archive of fulfilled shipments and delivery confirmations.</p>
-            </div>
-            <div class="card-body">
-              <div class="table-responsive">
-                <table class="data-table" id="completedTripsTable">
-                  <thead>
-                    <tr>
-                      <th>Assignment ID</th>
-                      <th>Order ID</th>
-                      <th>Produce</th>
-                      <th>Delivered To</th>
-                      <th>Delivered At</th>
-                      <th>Proof Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr><td colspan="6" style="text-align:center; padding:20px;">Loading trip history...</td></tr>
-                  </tbody>
-                </table>
+              <div class="input-group">
+                <label class="field-label" for="issueCategory">Issue Type *</label>
+                <select id="issueCategory" class="fd-select">
+                  <option value="transit_delay">Severe Traffic / Weather Delay</option>
+                  <option value="vehicle_breakdown">Vehicle Breakdown</option>
+                  <option value="recipient_unavailable">Customer / Recipient Not Reachable</option>
+                  <option value="incorrect_address">Incorrect or Incomplete Delivery Address</option>
+                  <option value="produce_damage">Accidental Produce Spoilage / Damage</option>
+                </select>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- SECTION 4: SUPPORT & REPORT ISSUE -->
-        <section id="driverSupportView" class="dashboard-view">
-          <div class="card" style="max-width:600px; margin:0 auto;">
-            <div class="card-header">
-              <h3>Report Delivery or Field Issue</h3>
-              <p>Alert platform support regarding road closures, vehicular breakdown, or customer unavailability.</p>
-            </div>
-            <div class="card-body">
-              <form id="driverIssueForm">
-                <div class="input-group">
-                  <label class="field-label" for="issueOrderId">Related Order ID</label>
-                  <input type="number" id="issueOrderId" placeholder="e.g. 102" required>
-                </div>
-                <div class="input-group" style="margin-top:14px;">
-                  <label class="field-label" for="issueCategory">Issue Type</label>
-                  <select id="issueCategory" class="fd-select">
-                    <option value="transit_delay">Severe Traffic / Weather Delay</option>
-                    <option value="vehicle_breakdown">Vehicle Breakdown</option>
-                    <option value="recipient_unavailable">Customer / Recipient Not Reachable</option>
-                    <option value="incorrect_address">Incorrect or Incomplete Delivery Address</option>
-                    <option value="produce_damage">Accidental Produce Spoilage / Damage</option>
-                  </select>
-                </div>
-                <div class="input-group" style="margin-top:14px;">
-                  <label class="field-label" for="issueDescription">Details & Current Status</label>
-                  <textarea id="issueDescription" rows="4" placeholder="Describe the situation and your current GPS location..." required style="width:100%; padding:10px; border:1px solid var(--border); border-radius:6px;"></textarea>
-                </div>
-                <div style="margin-top:20px;">
-                  <button type="submit" class="btn-primary" id="btnSubmitDriverIssue">Submit Urgent Ticket</button>
-                </div>
-              </form>
-            </div>
+              <div class="input-group">
+                <label class="field-label" for="issueDescription">Details &amp; Current Location *</label>
+                <textarea id="issueDescription" rows="4" placeholder="Describe the situation and your current location..." required></textarea>
+              </div>
+              <button type="submit" class="btn-primary" id="btnSubmitDriverIssue">Submit Issue Ticket</button>
+            </form>
           </div>
         </section>
 
       </main>
+
+      <!-- Compact Footer -->
+      <footer class="dashboard-footer">
+        <div>
+          <span>© 2026 Farm Direct Inc. · Logistics &amp; Delivery Console</span>
+        </div>
+        <div style="display:flex; gap:16px; flex-wrap:wrap;">
+          <a href="index.html">Marketplace Home</a>
+          <a href="traceability.html" target="_blank">Crop Journey</a>
+          <span style="color:var(--primary); font-weight:600;">● Authenticated</span>
+        </div>
+      </footer>
     </div>
   </div>
 
   <!-- PROOF OF DELIVERY (POD) MODAL -->
   <div class="modal-overlay" id="proofModal" style="display:none;">
-    <div class="modal-content" style="max-width:500px;">
-      <div class="modal-header">
-        <h3>Complete Delivery & Proof</h3>
-        <button class="modal-close-btn" onclick="closeProofModal()">&times;</button>
+    <div class="modal-box" style="max-width:500px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">Complete Delivery &amp; Handover Proof</h3>
+        <button type="button" class="btn-secondary btn-small" onclick="closeProofModal()">✕</button>
       </div>
-      <div class="modal-body">
-        <p style="font-size:0.9rem; color:var(--ink-soft); margin-bottom:12px;">
-          Confirm successful handover of fresh produce to the recipient.
-        </p>
-        <input type="hidden" id="proofAssignmentId">
-        <div class="input-group">
-          <label class="field-label" for="recipientName">Recipient Name *</label>
-          <input type="text" id="recipientName" placeholder="Full name of person receiving produce" required>
-        </div>
-        <div class="input-group" style="margin-top:14px;">
-          <label class="field-label" for="deliveryNotes">Handover Notes / Condition</label>
-          <input type="text" id="deliveryNotes" placeholder="e.g. Packages intact, weight verified">
-        </div>
-        <div class="input-group" style="margin-top:14px;">
-          <label class="field-label" for="deliveryPhotoProof">Photo of Handover / Goods (Optional)</label>
-          <input type="file" id="deliveryPhotoProof" accept="image/*" class="fd-file-input">
-        </div>
-        <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
-          <button type="button" class="btn-secondary" onclick="closeProofModal()">Cancel</button>
-          <button type="button" class="btn-primary" id="btnSubmitProof" onclick="submitProofOfDelivery()">Confirm Delivery</button>
-        </div>
+      <p style="font-size:13px; color:var(--ink-soft); margin-bottom:16px;">
+        Confirm successful handover of fresh produce to the recipient. This marks both the delivery and order as Delivered.
+      </p>
+      <input type="hidden" id="proofAssignmentId">
+      <div class="input-group">
+        <label class="field-label" for="recipientName">Recipient Full Name *</label>
+        <input type="text" id="recipientName" placeholder="Full name of person receiving produce" required>
+      </div>
+      <div class="input-group">
+        <label class="field-label" for="deliveryNotes">Handover Notes / Condition</label>
+        <input type="text" id="deliveryNotes" placeholder="e.g. Packages intact, weight verified">
+      </div>
+      <div class="input-group">
+        <label class="field-label" for="deliveryPhotoProof">Photo Proof of Handover (Optional)</label>
+        <input type="file" id="deliveryPhotoProof" accept="image/*">
+      </div>
+      <div style="margin-top:20px; display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" onclick="closeProofModal()">Cancel</button>
+        <button type="button" class="btn-primary" id="btnSubmitProof" onclick="submitProofOfDelivery()" style="background:#143D2B; border-color:#143D2B;">Confirm Delivery</button>
       </div>
     </div>
   </div>
 
-  <!-- Leaflet JS for Map -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="config.js"></script>
   <script src="ui.js"></script>
