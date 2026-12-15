@@ -6,8 +6,18 @@ const API_URL = window.API_URL || API_BASE_URL;
 const token = localStorage.getItem('token');
 const user = JSON.parse(localStorage.getItem('user'));
 
-if (!token || !user || user.role !== 'buyer') {
-  window.location.href = 'login.html';
+const ALLOWED_BUYER_DASHBOARD_ROLES = ['buyer', 'business_buyer', 'fpo_manager'];
+
+if (!token || !user || !ALLOWED_BUYER_DASHBOARD_ROLES.includes(user.role)) {
+  if (user && user.role === 'farmer') {
+    window.location.href = 'farmer-dashboard.html';
+  } else if (user && user.role === 'delivery_partner') {
+    window.location.href = 'delivery-dashboard.html';
+  } else if (user && (user.role === 'admin' || user.role === 'super_admin')) {
+    window.location.href = 'admin-dashboard.html';
+  } else {
+    window.location.href = 'login.html';
+  }
 }
 
 // Global State
