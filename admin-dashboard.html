@@ -6,6 +6,8 @@
   <title>Admin Dashboard — Farm Direct</title>
   <meta name="description" content="Central administration console for Farm Direct marketplace: user moderation, crop reviews, order oversight, logistics fleet management, and audit trails.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
     .admin-pill {
@@ -13,9 +15,9 @@
       align-items: center;
       gap: 5px;
       padding: 3px 10px;
-      background: #FEF2F2;
-      color: #DC2626;
-      border: 1px solid #FCA5A5;
+      background: #ECFDF5;
+      color: #143D2B;
+      border: 1px solid #A7F3D0;
       border-radius: 9999px;
       font-size: 0.72rem;
       font-weight: 700;
@@ -23,26 +25,27 @@
       letter-spacing: 0.05em;
     }
     .audit-code {
-      font-family: monospace;
-      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
       background: #F1F5F9;
       padding: 2px 6px;
       border-radius: 4px;
       color: #334155;
     }
     .badge-super {
-      background: #7E22CE;
+      background: #143D2B;
       color: #FFFFFF;
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: 9999px;
       font-size: 0.7rem;
-      font-weight: 600;
+      font-weight: 700;
+      border: 1px solid #D97706;
     }
   </style>
 </head>
 <body class="dashboard-body">
-  <div class="dashboard-layout">
-    
+  <div class="dashboard-layout admin-console">
+
     <!-- Mobile Drawer Backdrop -->
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
@@ -51,8 +54,8 @@
       <!-- Sidebar Brand Header -->
       <div class="sidebar-header">
         <a href="admin-dashboard.html" class="brand-link">
-          <div class="brand-icon" style="background:#143D2B;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <div class="brand-icon" style="background:#2E7D32; color:#FFFFFF;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2a10 10 0 0 1 10 10c0 5.5-4.5 10-10 10S2 17.5 2 12A10 10 0 0 1 12 2z"/>
               <path d="M7 13c3 0 7-2 9-8-2 6-4 9-9 9z"/>
               <path d="M12 22V12"/>
@@ -64,33 +67,33 @@
           </div>
         </a>
         <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse / Expand Sidebar" aria-label="Toggle sidebar width">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
       </div>
 
       <!-- Navigation Menu -->
-      <nav class="sidebar-nav">
-        <!-- PLATFORM OVERSIGHT -->
+      <nav class="sidebar-nav" aria-label="Admin Navigation">
+        <!-- PLATFORM CONTROL -->
         <div class="nav-group">
           <span class="nav-group-label">Platform Control</span>
-          
-          <button class="nav-item active" id="navAdminOverview" onclick="showAdminSection('adminOverviewView', 'Platform Overview', 'navAdminOverview')">
+
+          <button class="nav-item active" id="navAdminOverview" data-tooltip="Overview & Metrics" onclick="showAdminSection('adminOverviewView', 'Overview & Metrics', 'navAdminOverview')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="7" height="7"></rect>
                 <rect x="14" y="3" width="7" height="7"></rect>
                 <rect x="14" y="14" width="7" height="7"></rect>
                 <rect x="3" y="14" width="7" height="7"></rect>
               </svg>
             </span>
-            <span class="nav-item-label">Overview Metrics</span>
+            <span class="nav-item-label">Overview &amp; Metrics</span>
           </button>
 
-          <button class="nav-item" id="navAdminUsers" onclick="showAdminSection('adminUsersView', 'User Management', 'navAdminUsers')">
+          <button class="nav-item" id="navAdminUsers" data-tooltip="User Accounts" onclick="showAdminSection('adminUsersView', 'User Accounts', 'navAdminUsers')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                 <circle cx="9" cy="7" r="4"></circle>
                 <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -100,57 +103,60 @@
             <span class="nav-item-label">User Accounts</span>
           </button>
 
-          <button class="nav-item" id="navAdminCreateDriver" onclick="showAdminSection('adminCreateDriverView', 'Create Delivery Partner', 'navAdminCreateDriver')">
+          <button class="nav-item" id="navAdminCreateDriver" data-tooltip="+ Add Delivery Partner" onclick="showAdminSection('adminCreateDriverView', 'Add Delivery Partner', 'navAdminCreateDriver')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="8.5" cy="7" r="4"></circle>
+                <line x1="20" y1="8" x2="20" y2="14"></line>
+                <line x1="23" y1="11" x2="17" y2="11"></line>
+              </svg>
+            </span>
+            <span class="nav-item-label">+ Add Delivery Partner</span>
+          </button>
+
+          <button class="nav-item" id="navAdminCrops" data-tooltip="Crop Listings" onclick="showAdminSection('adminCropsView', 'Crop Listings', 'navAdminCrops')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22V12"></path>
+                <path d="M12 12C12 7 7 3 2 3c0 5 4 9 10 9z"></path>
+                <path d="M12 12c0-5 5-9 10-9 0 5-4 9-10 9z"></path>
+              </svg>
+            </span>
+            <span class="nav-item-label">Crop Listings</span>
+          </button>
+
+          <button class="nav-item" id="navAdminOrders" data-tooltip="Orders & Overrides" onclick="showAdminSection('adminOrdersView', 'Orders & Overrides', 'navAdminOrders')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+            </span>
+            <span class="nav-item-label">Orders &amp; Overrides</span>
+          </button>
+
+          <button class="nav-item" id="navAdminLogistics" data-tooltip="Delivery Fleet" onclick="showAdminSection('adminLogisticsView', 'Delivery Fleet', 'navAdminLogistics')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="1" y="3" width="15" height="13"></rect>
                 <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
                 <circle cx="5.5" cy="18.5" r="2.5"></circle>
                 <circle cx="18.5" cy="18.5" r="2.5"></circle>
               </svg>
             </span>
-            <span class="nav-item-label">+ Add Delivery Partner</span>
-          </button>
-
-          <button class="nav-item" id="navAdminCrops" onclick="showAdminSection('adminCropsView', 'Crop Moderation', 'navAdminCrops')">
-            <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-              </svg>
-            </span>
-            <span class="nav-item-label">Crop Listings</span>
-          </button>
-
-          <button class="nav-item" id="navAdminOrders" onclick="showAdminSection('adminOrdersView', 'Orders & Status Override', 'navAdminOrders')">
-            <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                <line x1="12" y1="22.08" x2="12" y2="12"></line>
-              </svg>
-            </span>
-            <span class="nav-item-label">Orders & Override</span>
-          </button>
-
-          <button class="nav-item" id="navAdminLogistics" onclick="showAdminSection('adminLogisticsView', 'Logistics Fleet & Assignments', 'navAdminLogistics')">
-            <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
-                <line x1="8" y1="2" x2="8" y2="18"></line>
-                <line x1="16" y1="6" x2="16" y2="22"></line>
-              </svg>
-            </span>
             <span class="nav-item-label">Delivery Fleet</span>
           </button>
         </div>
 
-        <!-- COMPLIANCE & GOVERNANCE -->
+        <!-- GOVERNANCE & TRUST -->
         <div class="nav-group">
-          <span class="nav-group-label">Governance & Trust</span>
+          <span class="nav-group-label">Governance &amp; Trust</span>
 
-          <button class="nav-item" id="navAdminCertificates" onclick="showAdminSection('adminCertificatesView', 'Organic Certificates Verification', 'navAdminCertificates')">
+          <button class="nav-item" id="navAdminCertificates" data-tooltip="Certificates Review" onclick="showAdminSection('adminCertificatesView', 'Certificates Review', 'navAdminCertificates')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="8" r="7"></circle>
                 <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline>
               </svg>
@@ -158,9 +164,9 @@
             <span class="nav-item-label">Certificates Review</span>
           </button>
 
-          <button class="nav-item" id="navAdminInvoices" onclick="showAdminSection('adminInvoicesView', 'Platform Invoices & Billing', 'navAdminInvoices')">
+          <button class="nav-item" id="navAdminInvoices" data-tooltip="Platform Invoices" onclick="showAdminSection('adminInvoicesView', 'Platform Invoices', 'navAdminInvoices')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
                 <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -170,18 +176,19 @@
             <span class="nav-item-label">Platform Invoices</span>
           </button>
 
-          <button class="nav-item" id="navAdminSoilReports" onclick="showAdminSection('adminSoilReportsView', 'Soil Lab Reports Verification', 'navAdminSoilReports')">
+          <button class="nav-item" id="navAdminSoilReports" data-tooltip="Soil Lab Reports" onclick="showAdminSection('adminSoilReportsView', 'Soil Lab Reports', 'navAdminSoilReports')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3h6"></path>
+                <path d="M10 3v5l-4.5 7.5A2 2 0 0 0 7.2 18.5h9.6a2 2 0 0 0 1.7-3L14 8V3"></path>
               </svg>
             </span>
             <span class="nav-item-label">Soil Lab Reports</span>
           </button>
 
-          <button class="nav-item" id="navAdminFarmServices" onclick="showAdminSection('adminFarmServicesView', 'Equipment & Cold-Chain Services', 'navAdminFarmServices')">
+          <button class="nav-item" id="navAdminFarmServices" data-tooltip="Farm Services" onclick="showAdminSection('adminFarmServicesView', 'Farm Services', 'navAdminFarmServices')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
               </svg>
@@ -189,31 +196,27 @@
             <span class="nav-item-label">Farm Services</span>
           </button>
 
-          <button class="nav-item" id="navAdminComplaints" onclick="showAdminSection('adminComplaintsView', 'Support Tickets & Disputes', 'navAdminComplaints')">
+          <button class="nav-item" id="navAdminComplaints" data-tooltip="Complaints & Disputes" onclick="showAdminSection('adminComplaintsView', 'Complaints & Disputes', 'navAdminComplaints')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
               </svg>
             </span>
-            <span class="nav-item-label">Complaints & Disputes</span>
+            <span class="nav-item-label">Complaints &amp; Disputes</span>
           </button>
 
-          <button class="nav-item" id="navAdminAuditLogs" onclick="showAdminSection('adminAuditLogsView', 'System Audit Trails', 'navAdminAuditLogs')">
+          <button class="nav-item" id="navAdminAuditLogs" data-tooltip="Audit Log" onclick="showAdminSection('adminAuditLogsView', 'Audit Log', 'navAdminAuditLogs')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <polyline points="10 9 9 9 8 9"></polyline>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
               </svg>
             </span>
-            <span class="nav-item-label">Audit Logs</span>
+            <span class="nav-item-label">Audit Log</span>
           </button>
 
-          <button class="nav-item" id="navAdminSettings" onclick="showAdminSection('adminSettingsView', 'Platform Configurations', 'navAdminSettings')">
+          <button class="nav-item" id="navAdminSettings" data-tooltip="Platform Settings" onclick="showAdminSection('adminSettingsView', 'Platform Settings', 'navAdminSettings')">
             <span class="nav-item-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3"></circle>
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
               </svg>
@@ -223,43 +226,47 @@
         </div>
       </nav>
 
-      <!-- Sidebar Footer / Logout -->
-      <div class="sidebar-footer" style="padding: 16px; border-top: 1px solid var(--border);">
-        <button class="btn-secondary" style="width:100%;" onclick="handleAdminLogout()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <!-- Sidebar Footer / Profile & Sign Out -->
+      <div class="sidebar-footer">
+        <div class="sidebar-user" onclick="showAdminSection('adminOverviewView', 'Overview & Metrics', 'navAdminOverview')" style="cursor:pointer;">
+          <div class="user-avatar" id="sidebarAdminAvatar" style="background:#D97706; color:#FFFFFF;">A</div>
+          <div class="sidebar-user-details">
+            <span class="sidebar-user-name" id="sidebarAdminName">Administrator</span>
+            <span class="sidebar-user-role" id="sidebarAdminRole">ADMIN</span>
+          </div>
+        </div>
+        <button class="sidebar-logout-btn" id="sidebarLogoutBtn" title="Sign Out" aria-label="Sign Out" onclick="handleAdminLogout()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>
             <line x1="21" y1="12" x2="9" y2="12"></line>
           </svg>
-          <span style="margin-left:8px;">Sign Out</span>
         </button>
       </div>
     </aside>
 
-    <!-- Main Content Shell -->
-    <div class="dashboard-main">
-      <!-- Top Navbar -->
-      <header class="top-nav">
-        <div class="nav-left">
-          <button class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation drawer">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <!-- Main Wrapper Area -->
+    <div class="main-wrapper">
+      <!-- Top Header -->
+      <header class="top-header" id="topHeader">
+        <div class="header-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation drawer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
             </svg>
           </button>
-          <div class="page-title-wrap">
-            <h1 class="page-title" id="adminPageTitle">Platform Overview</h1>
-            <div class="breadcrumb">
-              <a href="admin-dashboard.html">Admin</a>
-              <span class="sep">/</span>
-              <span id="adminBreadcrumb">Overview</span>
-            </div>
+          <div class="header-breadcrumbs">
+            <span class="breadcrumb-root">Farm Direct Admin</span>
+            <span class="breadcrumb-separator">/</span>
+            <span class="breadcrumb-current" id="adminBreadcrumb">Overview &amp; Metrics</span>
           </div>
         </div>
 
-        <div class="nav-right">
-          <!-- Language Selector -->
+        <div class="header-right">
+          <a href="delivery-dashboard.html" class="btn-secondary btn-small" style="text-decoration:none;">Driver Portal</a>
+
           <div class="lang-selector-wrap" title="Select Language">
             <svg class="lang-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
@@ -273,13 +280,12 @@
             </select>
           </div>
 
-          <!-- Admin User Indicator -->
           <div class="user-profile-badge" style="display:flex; align-items:center; gap:8px;">
             <div style="text-align:right;">
-              <strong id="adminUserName" style="font-size:0.9rem; display:block;">Administrator</strong>
-              <span class="admin-pill" id="adminRoleBadge">SUPER_ADMIN</span>
+              <strong id="adminUserName" style="font-size:0.86rem; display:block; color:var(--ink);">Administrator</strong>
+              <span class="admin-pill" id="adminRoleBadge">ADMIN</span>
             </div>
-            <div style="width:38px; height:38px; border-radius:50%; background:#143D2B; color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:700;">
+            <div id="topAdminAvatar" style="width:36px; height:36px; border-radius:50%; background:#143D2B; color:#FFF; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.9rem;">
               A
             </div>
           </div>
@@ -287,10 +293,17 @@
       </header>
 
       <!-- Main Body Container -->
-      <main class="content-container">
-        
+      <main class="page-container">
+
         <!-- SECTION 1: OVERVIEW METRICS -->
-        <section id="adminOverviewView" class="dashboard-view active">
+        <section id="adminOverviewView" class="page-view active">
+          <div class="section-header">
+            <div class="section-title-group">
+              <h1 id="adminPageTitle">Overview &amp; Metrics</h1>
+              <p class="section-subtitle">Live platform health, active marketplace participants, order workflow status, and recent security audit events.</p>
+            </div>
+            <button class="btn-secondary btn-small" onclick="showAdminSection('adminOverviewView', 'Overview & Metrics', 'navAdminOverview')">↻ Refresh Metrics</button>
+          </div>
           <div class="stats-grid" id="adminMetricsGrid">
             <div class="stat-card">
               <div class="stat-icon" style="background:#E0F2FE; color:#0369A1;">
@@ -390,7 +403,7 @@
         </section>
 
         <!-- SECTION 2: USER MANAGEMENT -->
-        <section id="adminUsersView" class="dashboard-view">
+        <section id="adminUsersView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
@@ -441,7 +454,7 @@
         </section>
 
         <!-- SECTION 3: CREATE DELIVERY PARTNER -->
-        <section id="adminCreateDriverView" class="dashboard-view">
+        <section id="adminCreateDriverView" class="page-view">
           <div class="card" style="max-width:800px; margin: 0 auto;">
             <div class="card-header">
               <h3>Register Delivery Fleet Partner</h3>
@@ -485,8 +498,15 @@
                     <input type="text" id="driverLicenseNumber" placeholder="e.g. MH1220200012345" required>
                   </div>
                   <div class="input-group">
-                    <label class="field-label" for="driverServiceCity">Service City / Hub Region *</label>
+                    <label class="field-label" for="driverServiceCity">Operating District / Hub *</label>
                     <input type="text" id="driverServiceCity" placeholder="e.g. Pune, Maharashtra" required>
+                  </div>
+                  <div class="input-group">
+                    <label class="field-label" for="driverInitialStatus">Initial Account Status *</label>
+                    <select id="driverInitialStatus" class="fd-select" required>
+                      <option value="active" selected>Active (Ready for Assignment)</option>
+                      <option value="pending_approval">Pending Approval</option>
+                    </select>
                   </div>
                 </div>
 
@@ -499,20 +519,30 @@
         </section>
 
         <!-- SECTION 4: CROP MODERATION -->
-        <section id="adminCropsView" class="dashboard-view">
+        <section id="adminCropsView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
                 <h3>Crop Listing Moderation</h3>
-                <p>Monitor agricultural produce listings, flag misleading claims, or suspend violating items.</p>
+                <p>Search agricultural produce listings, check available inventory, and pause or restore listings.</p>
               </div>
-              <div style="display:flex; gap:10px;">
-                <select id="adminCropStatusFilter" class="fd-select" onchange="loadAdminCrops()">
-                  <option value="">All Statuses</option>
-                  <option value="active">Active</option>
-                  <option value="flagged">Flagged</option>
-                  <option value="suspended">Suspended</option>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="adminCropSearch" placeholder="Search crop or farmer..." class="search-input" style="padding:8px 12px; border:1px solid var(--border); border-radius:6px;" oninput="debounceAdminCrops()">
+                <select id="adminCropCategoryFilter" class="fd-select" onchange="loadAdminCrops()">
+                  <option value="">All Categories</option>
+                  <option value="Vegetables">Vegetables</option>
+                  <option value="Fruits">Fruits</option>
+                  <option value="Grains">Grains</option>
+                  <option value="Pulses">Pulses</option>
+                  <option value="Spices">Spices</option>
+                  <option value="General">General</option>
                 </select>
+                <select id="adminCropStatusFilter" class="fd-select" onchange="loadAdminCrops()">
+                  <option value="">All Inventory States</option>
+                  <option value="active">Active Stock</option>
+                  <option value="paused">Paused / Out of Stock</option>
+                </select>
+                <button class="btn-secondary btn-small" onclick="loadAdminCrops()">↻ Refresh</button>
               </div>
             </div>
             <div class="card-body">
@@ -540,22 +570,26 @@
         </section>
 
         <!-- SECTION 5: ORDERS & OVERRIDE -->
-        <section id="adminOrdersView" class="dashboard-view">
+        <section id="adminOrdersView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
-                <h3>Platform Orders & Status Override</h3>
-                <p>Inspect order lifecycles and execute administrative status overrides with mandatory audit reasons.</p>
+                <h3>Platform Orders &amp; Overrides</h3>
+                <p>Review pending orders, inspect buyer &amp; farmer details, approve/reject orders, assign delivery partners, or override status with mandatory audit logs.</p>
               </div>
-              <div style="display:flex; gap:10px;">
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="adminOrderSearch" placeholder="Search #ID, crop, buyer, farmer..." class="search-input" style="padding:8px 12px; border:1px solid var(--border); border-radius:6px;" oninput="debounceAdminOrders()">
                 <select id="adminOrderStatusFilter" class="fd-select" onchange="loadAdminOrders()">
                   <option value="">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="accepted">Accepted</option>
+                  <option value="pending">Pending Approval</option>
+                  <option value="accepted">Accepted (Ready for Dispatch)</option>
+                  <option value="processing">Processing / Assigned</option>
                   <option value="shipped">Shipped / In Transit</option>
                   <option value="delivered">Delivered</option>
                   <option value="cancelled">Cancelled</option>
+                  <option value="rejected">Rejected</option>
                 </select>
+                <button class="btn-secondary btn-small" onclick="loadAdminOrders()">↻ Refresh</button>
               </div>
             </div>
             <div class="card-body">
@@ -583,7 +617,7 @@
         </section>
 
         <!-- SECTION 6: DELIVERY FLEET & ASSIGNMENTS -->
-        <section id="adminLogisticsView" class="dashboard-view">
+        <section id="adminLogisticsView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
@@ -623,7 +657,7 @@
         </section>
 
         <!-- SECTION 7: CERTIFICATES REVIEW -->
-        <section id="adminCertificatesView" class="dashboard-view">
+        <section id="adminCertificatesView" class="page-view">
           <div class="card">
             <div class="card-header">
               <h3>Farmer Organic & Quality Certificates Review</h3>
@@ -655,7 +689,7 @@
         </section>
 
         <!-- SECTION 8: COMPLAINTS & DISPUTES -->
-        <section id="adminComplaintsView" class="dashboard-view">
+        <section id="adminComplaintsView" class="page-view">
           <div class="card">
             <div class="card-header">
               <h3>Customer & Farmer Dispute Tickets</h3>
@@ -686,14 +720,14 @@
         </section>
 
         <!-- SECTION 9: AUDIT LOGS -->
-        <section id="adminAuditLogsView" class="dashboard-view">
+        <section id="adminAuditLogsView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <h3>Immutable Platform Audit Log</h3>
-                <p>Complete historical records of security-sensitive operations, logins, overrides, and administrative decisions.</p>
+                <p>Complete historical records of security-sensitive operations, logins, approvals, overrides, and administrative decisions.</p>
               </div>
-              <button class="btn-secondary btn-small" onclick="loadAdminAuditLogs()">Refresh Log</button>
+              <button class="btn-secondary btn-small" onclick="loadAdminAuditLogs()">↻ Refresh Log</button>
             </div>
             <div class="card-body">
               <div class="table-responsive">
@@ -702,11 +736,11 @@
                     <tr>
                       <th>ID</th>
                       <th>Timestamp</th>
-                      <th>User ID</th>
+                      <th>Actor</th>
                       <th>Action</th>
-                      <th>Resource</th>
+                      <th>Target Entity</th>
                       <th>IP Address</th>
-                      <th>Metadata Details</th>
+                      <th>Details</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -719,7 +753,7 @@
         </section>
 
         <!-- SECTION 7B: PLATFORM INVOICES & BILLING -->
-        <section id="adminInvoicesView" class="dashboard-view">
+        <section id="adminInvoicesView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
@@ -767,7 +801,7 @@
         </section>
 
         <!-- SECTION 7C: SOIL LAB REPORTS REVIEW -->
-        <section id="adminSoilReportsView" class="dashboard-view">
+        <section id="adminSoilReportsView" class="page-view">
           <div class="card">
             <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
               <div>
@@ -810,7 +844,7 @@
         </section>
 
         <!-- SECTION 7D: FARM SERVICES & BOOKING REQUESTS -->
-        <section id="adminFarmServicesView" class="dashboard-view">
+        <section id="adminFarmServicesView" class="page-view">
           <div class="card" style="margin-bottom:20px;">
             <div class="card-header">
               <h3>Add Equipment or Cold-Chain Provider &amp; Service</h3>
@@ -971,36 +1005,65 @@
         </section>
 
         <!-- SECTION 10: PLATFORM SETTINGS -->
-        <section id="adminSettingsView" class="dashboard-view">
-          <div class="card" style="max-width:700px; margin:0 auto;">
-            <div class="card-header">
-              <h3>System & Economic Settings</h3>
-              <p>Configure platform fee structures, discount thresholds, and operational flags.</p>
+        <section id="adminSettingsView" class="page-view">
+          <div class="card" style="max-width:740px; margin: 0 auto;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <h3>Platform &amp; Governance Settings</h3>
+                <p>Configure marketplace service fees, flat delivery charges, and platform feature flags stored in TiDB.</p>
+              </div>
+              <button type="button" class="btn-secondary btn-small" onclick="loadAdminSettings()">↻ Reload</button>
             </div>
             <div class="card-body">
               <form id="adminSettingsForm">
-                <div class="input-group">
-                  <label class="field-label" for="settingCommission">Platform Service Fee (%)</label>
-                  <input type="number" step="0.1" id="settingCommission" value="2.5" min="0" max="25">
-                  <span class="field-hint">Service fee deducted on successful transactions (default 2.5%).</span>
-                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
+                  <div class="input-group">
+                    <label class="field-label" for="settingCommission">Platform Service Fee (%)</label>
+                    <input type="number" step="0.1" id="settingCommission" value="2.5" min="0" max="25">
+                    <span class="field-hint">Fee applied to completed marketplace transactions.</span>
+                  </div>
 
-                <div class="input-group" style="margin-top:14px;">
-                  <label class="field-label" for="settingMaxDiscount">Max Buyer Negotiation Discount (%)</label>
-                  <input type="number" step="1" id="settingMaxDiscount" value="30" min="5" max="50">
-                  <span class="field-hint">Prevents abusive low-ball bids below fair market prices.</span>
-                </div>
+                  <div class="input-group">
+                    <label class="field-label" for="settingDeliveryRate">Standard Delivery Flat Rate (₹)</label>
+                    <input type="number" step="1" id="settingDeliveryRate" value="150" min="0" max="5000">
+                    <span class="field-hint">Baseline logistics charge for local dispatch.</span>
+                  </div>
 
-                <div class="input-group" style="margin-top:14px;">
-                  <label class="field-label" for="settingMaintenance">Platform Maintenance Mode</label>
-                  <select id="settingMaintenance" class="fd-select">
-                    <option value="false">Active (Normal Operation)</option>
-                    <option value="true">Maintenance Mode (Read-Only for Users)</option>
-                  </select>
+                  <div class="input-group">
+                    <label class="field-label" for="settingRequireListingApproval">Require Admin Listing Approval</label>
+                    <select id="settingRequireListingApproval" class="fd-select">
+                      <option value="false">Instant Publishing (Direct Farmer Listings)</option>
+                      <option value="true">Manual Moderation Required Before Publish</option>
+                    </select>
+                  </div>
+
+                  <div class="input-group">
+                    <label class="field-label" for="settingEnableAiCrop">AI Crop Photo Assistant</label>
+                    <select id="settingEnableAiCrop" class="fd-select">
+                      <option value="true">Enabled</option>
+                      <option value="false">Disabled</option>
+                    </select>
+                  </div>
+
+                  <div class="input-group">
+                    <label class="field-label" for="settingEnableNasaSoil">NASA Soil Moisture Insights</label>
+                    <select id="settingEnableNasaSoil" class="fd-select">
+                      <option value="true">Enabled</option>
+                      <option value="false">Disabled</option>
+                    </select>
+                  </div>
+
+                  <div class="input-group">
+                    <label class="field-label" for="settingEnableTraceability">Public QR Traceability Pages</label>
+                    <select id="settingEnableTraceability" class="fd-select">
+                      <option value="true">Enabled</option>
+                      <option value="false">Disabled</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div style="margin-top:20px;">
-                  <button type="submit" class="btn-primary" id="btnSaveSettings">Save Platform Configurations</button>
+                  <button type="submit" class="btn-primary" id="btnSaveSettings">Save Platform Settings</button>
                 </div>
               </form>
             </div>
@@ -1008,6 +1071,19 @@
         </section>
 
       </main>
+    </div>
+  </div>
+
+  <!-- ORDER DETAILS & WORKFLOW MODAL -->
+  <div class="modal-overlay" id="orderDetailsModal" style="display:none;">
+    <div class="modal-content" style="max-width:720px; width:94%; max-height:90vh; overflow-y:auto;">
+      <div class="modal-header">
+        <h3 id="orderDetailsTitle">Order Details</h3>
+        <button class="modal-close-btn" onclick="closeOrderDetailsModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="orderDetailsBody">
+        <p style="color:var(--ink-soft);">Loading order details...</p>
+      </div>
     </div>
   </div>
 
@@ -1020,7 +1096,7 @@
       </div>
       <div class="modal-body">
         <p style="font-size:0.9rem; color:var(--ink-soft); margin-bottom:12px;">
-          Changing order status as an administrator is logged permanently to the platform audit trail.
+          Changing order status as an administrator is logged permanently to the platform audit trail and syncs order inventory/invoices.
         </p>
         <input type="hidden" id="overrideOrderId">
         <div class="input-group">
@@ -1028,9 +1104,11 @@
           <select id="overrideNewStatus" class="fd-select">
             <option value="pending">Pending</option>
             <option value="accepted">Accepted</option>
+            <option value="processing">Processing</option>
             <option value="shipped">Shipped / In Transit</option>
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
+            <option value="rejected">Rejected</option>
           </select>
         </div>
         <div class="input-group" style="margin-top:14px;">
@@ -1047,22 +1125,33 @@
 
   <!-- ASSIGN DELIVERY PARTNER MODAL -->
   <div class="modal-overlay" id="assignDriverModal" style="display:none;">
-    <div class="modal-content" style="max-width:500px;">
+    <div class="modal-content" style="max-width:520px;">
       <div class="modal-header">
         <h3>Assign Delivery Partner</h3>
         <button class="modal-close-btn" onclick="closeAssignDriverModal()">&times;</button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="assignDriverOrderId">
+        <div id="assignOrderSummary" style="background:var(--bg-app); border:1px solid var(--border-light); border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:13px; color:var(--ink-soft);">
+          Select an active delivery partner for this approved shipment.
+        </div>
         <div class="input-group">
-          <label class="field-label" for="selectDeliveryPartner">Choose Partner *</label>
+          <label class="field-label" for="selectDeliveryPartner">Active Delivery Partner *</label>
           <select id="selectDeliveryPartner" class="fd-select">
-            <option value="">Select a registered delivery partner</option>
+            <option value="">Loading active delivery partners...</option>
           </select>
+        </div>
+        <div class="input-group" style="margin-top:12px;">
+          <label class="field-label" for="assignEstimatedDelivery">Estimated Delivery Date (Optional)</label>
+          <input type="datetime-local" id="assignEstimatedDelivery" style="width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:6px;">
+        </div>
+        <div class="input-group" style="margin-top:12px;">
+          <label class="field-label" for="assignDriverNotes">Dispatch Instructions (Optional)</label>
+          <textarea id="assignDriverNotes" rows="2" placeholder="Pickup instructions, gate code, or handling notes..." style="width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:6px;"></textarea>
         </div>
         <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" class="btn-secondary" onclick="closeAssignDriverModal()">Cancel</button>
-          <button type="button" class="btn-primary" onclick="submitDriverAssignment()">Assign Shipment</button>
+          <button type="button" class="btn-primary" id="btnSubmitAssignDriver" onclick="submitDriverAssignment()">Assign Shipment</button>
         </div>
       </div>
     </div>
@@ -1080,10 +1169,10 @@
         <div class="input-group">
           <label class="field-label" for="resolveAction">Resolution Status *</label>
           <select id="resolveAction" class="fd-select">
-            <option value="resolved">Resolved in Favor of Buyer (Refund / Replacement)</option>
-            <option value="resolved">Resolved in Favor of Farmer (Order Valid)</option>
-            <option value="dismissed">Dismissed (Invalid Claim)</option>
-            <option value="under_investigation">Mark Under Active Investigation</option>
+            <option value="resolved">Resolved (Dispute Settled)</option>
+            <option value="investigating">Under Active Investigation</option>
+            <option value="closed">Closed (No Further Action)</option>
+            <option value="open">Reopen Ticket</option>
           </select>
         </div>
         <div class="input-group" style="margin-top:14px;">

@@ -19,28 +19,39 @@
   const BASE_URL = typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : (window.API_URL || 'http://localhost:5000/api');
 
   // UI Setup
+  const initials = (user.name || 'Admin').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'A';
   const adminUserNameEl = document.getElementById('adminUserName');
   if (adminUserNameEl) adminUserNameEl.textContent = user.name || 'Admin';
 
+  const topAvatarEl = document.getElementById('topAdminAvatar');
+  if (topAvatarEl) topAvatarEl.textContent = initials;
+
+  const sbAvatarEl = document.getElementById('sidebarAdminAvatar');
+  if (sbAvatarEl) sbAvatarEl.textContent = initials;
+  const sbNameEl = document.getElementById('sidebarAdminName');
+  if (sbNameEl) sbNameEl.textContent = user.name || 'Administrator';
+  const sbRoleEl = document.getElementById('sidebarAdminRole');
+  if (sbRoleEl) sbRoleEl.textContent = (user.role || 'ADMIN').replace(/_/g, ' ').toUpperCase();
+
   const adminRoleBadgeEl = document.getElementById('adminRoleBadge');
   if (adminRoleBadgeEl) {
-    adminRoleBadgeEl.textContent = (user.role || 'ADMIN').toUpperCase();
+    adminRoleBadgeEl.textContent = (user.role || 'ADMIN').replace(/_/g, ' ').toUpperCase();
     if (user.role === 'super_admin') {
       adminRoleBadgeEl.className = 'admin-pill badge-super';
     }
   }
 
-  // Sidebar Mobile Toggle
+  // Sidebar Mobile Drawer Toggle (aligned with .app-sidebar.drawer-open in style.css)
   const mobileBtn = document.getElementById('mobileMenuBtn');
   const appSidebar = document.getElementById('appSidebar');
   const backdrop = document.getElementById('sidebarBackdrop');
   if (mobileBtn && appSidebar && backdrop) {
     mobileBtn.addEventListener('click', () => {
-      appSidebar.classList.toggle('open');
+      appSidebar.classList.toggle('drawer-open');
       backdrop.classList.toggle('active');
     });
     backdrop.addEventListener('click', () => {
-      appSidebar.classList.remove('open');
+      appSidebar.classList.remove('drawer-open');
       backdrop.classList.remove('active');
     });
   }
@@ -56,7 +67,7 @@
 
   // Section Switcher
   window.showAdminSection = function (viewId, title, navId) {
-    document.querySelectorAll('.dashboard-view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.page-view').forEach(v => v.classList.remove('active'));
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(b => b.classList.remove('active'));
 
     const targetView = document.getElementById(viewId);
@@ -71,7 +82,7 @@
     if (breadcrumbEl) breadcrumbEl.textContent = title;
 
     if (appSidebar && backdrop) {
-      appSidebar.classList.remove('open');
+      appSidebar.classList.remove('drawer-open');
       backdrop.classList.remove('active');
     }
 
@@ -129,32 +140,40 @@
       if (!res.ok) throw new Error('Failed to load platform metrics');
       const data = await res.json();
 
-      document.getElementById('metricTotalUsers').textContent = data.users.total || 0;
-      document.getElementById('metricUserBreakdown').textContent = 
-        `${data.users.farmers || 0} Farmers · ${data.users.buyers || 0} Buyers`;
-      
-      document.getElementById('metricTotalDrivers').textContent = data.users.delivery_partners || 0;
-      document.getElementById('metricActiveCrops').textContent = data.crops.active || 0;
-      document.getElementById('metricFlaggedCrops').textContent = `${data.crops.flagged || 0} Flagged`;
+      const uStats = data.users || {};
+      const lStats = data.listings || {};
+      const oStats = data.orders || {};
+      const cStats = data.complaints || {};
 
-      document.getElementById('metricTotalOrders').textContent = data.orders.total || 0;
-      document.getElementById('metricCompletedOrders').textContent = `${data.orders.delivered || 0} Delivered`;
+      const totalBuyers = Number(uStats.total_buyers || 0) + Number(uStats.total_business_buyers || 0) + Number(uStats.total_fpos || 0);
+      document.getElementById('metricTotalUsers').textContent = uStats.total_users ?? 0;
+      document.getElementById('metricUserBreakdown').textContent =
+        `${uStats.total_farmers ?? 0} Farmers · ${totalBuyers} Buyers`;
 
-      document.getElementById('metricOpenComplaints').textContent = data.complaints.open || 0;
-      document.getElementById('metricTotalGMV').textContent = `₹${Number(data.orders.total_gmv || 0).toLocaleString('en-IN')}`;
+      document.getElementById('metricTotalDrivers').textContent = uStats.total_delivery_partners ?? 0;
+      document.getElementById('metricActiveCrops').textContent = lStats.active_listings ?? 0;
+      document.getElementById('metricFlaggedCrops').textContent = `${lStats.total_listings ?? 0} Total Listings`;
+
+      document.getElementById('metricTotalOrders').textContent = oStats.total_orders ?? 0;
+      document.getElementById('metricCompletedOrders').textContent =
+        `${oStats.pending_orders ?? 0} Pending · ${oStats.completed_orders ?? 0} Delivered`;
+
+      document.getElementById('metricOpenComplaints').textContent = cStats.open_complaints ?? 0;
+      document.getElementById('metricTotalGMV').textContent = `₹${Number(oStats.total_gmv || 0).toLocaleString('en-IN')}`;
 
       // Render recent audit logs preview
       const tbody = document.querySelector('#recentAuditTable tbody');
-      if (tbody && data.recent_audit_logs) {
-        if (data.recent_audit_logs.length === 0) {
+      if (tbody) {
+        const recentLogs = Array.isArray(data.recent_audit_logs) ? data.recent_audit_logs : [];
+        if (recentLogs.length === 0) {
           tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:15px;">No audit events recorded yet.</td></tr>';
         } else {
-          tbody.innerHTML = data.recent_audit_logs.map(log => `
+          tbody.innerHTML = recentLogs.map(log => `
             <tr>
-              <td>${new Date(log.created_at).toLocaleString('en-IN')}</td>
-              <td><span class="audit-code">${escapeHtml(log.action)}</span></td>
-              <td>${escapeHtml(log.resource_type)} ${log.resource_id ? '#' + log.resource_id : ''}</td>
-              <td>${escapeHtml(log.user_name || 'System')} (${escapeHtml(log.user_role || 'system')})</td>
+              <td>${log.created_at ? new Date(log.created_at).toLocaleString('en-IN') : '—'}</td>
+              <td><span class="audit-code">${escapeHtml(log.action || 'EVENT')}</span></td>
+              <td>${escapeHtml(log.target_entity || log.resource_type || 'system')} ${log.target_id || log.resource_id ? '#' + escapeHtml(String(log.target_id || log.resource_id)) : ''}</td>
+              <td>${escapeHtml(log.actor_name || log.user_name || (log.actor_id ? 'User #' + log.actor_id : 'System'))} (${escapeHtml(log.actor_role || log.user_role || 'system')})</td>
               <td><code>${escapeHtml(log.ip_address || '—')}</code></td>
             </tr>
           `).join('');
@@ -304,7 +323,8 @@
         vehicle_type: document.getElementById('driverVehicleType').value,
         vehicle_number: document.getElementById('driverVehicleNumber').value.trim(),
         driving_license_number: document.getElementById('driverLicenseNumber').value.trim(),
-        service_city: document.getElementById('driverServiceCity').value.trim()
+        service_city: document.getElementById('driverServiceCity').value.trim(),
+        status: document.getElementById('driverInitialStatus')?.value || 'active'
       };
 
       try {
@@ -314,7 +334,7 @@
         });
         const data = await res.json();
         if (res.ok) {
-          showToast('Delivery Partner account created successfully!', 'success');
+          showToast(data.message || 'Delivery Partner account created successfully!', 'success');
           createDriverForm.reset();
           showAdminSection('adminLogisticsView', 'Delivery Fleet', 'navAdminLogistics');
         } else {
@@ -331,51 +351,60 @@
   // ============================================================================
   // 4. CROP MODERATION
   // ============================================================================
+  let cropSearchTimer = null;
+  window.debounceAdminCrops = function () {
+    clearTimeout(cropSearchTimer);
+    cropSearchTimer = setTimeout(loadAdminCrops, 300);
+  };
+
   async function loadAdminCrops() {
+    const search = (document.getElementById('adminCropSearch')?.value || '').trim();
+    const category = document.getElementById('adminCropCategoryFilter')?.value || '';
     const status = document.getElementById('adminCropStatusFilter')?.value || '';
     const tbody = document.querySelector('#adminCropsTable tbody');
     if (!tbody) return;
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Fetching crops...</td></tr>';
 
     try {
-      const res = await adminFetch(`/admin/crops?status=${status}`);
+      const qs = new URLSearchParams({ search, category, status });
+      const res = await adminFetch(`/admin/crops?${qs.toString()}`);
       if (!res.ok) throw new Error('Failed to fetch crops');
       const data = await res.json();
       const crops = Array.isArray(data) ? data : (data.crops || []);
 
       if (crops.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No crops listed.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No crops match the selected filter.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = crops.map(c => `
+      tbody.innerHTML = crops.map(c => {
+        const modState = c.moderation_status || (Number(c.quantity_available || 0) > 0 ? 'active' : 'paused');
+        const isPaused = modState === 'paused';
+        return `
         <tr>
           <td>#${c.id}</td>
           <td><strong>${escapeHtml(c.crop_name || c.name || 'Produce')}</strong></td>
-          <td>${escapeHtml(c.farmer_name || 'Farmer #' + c.farmer_id)}</td>
-          <td><span class="category-badge">${escapeHtml(c.category || 'Produce')}</span></td>
-          <td>₹${c.price_per_kg ?? c.price ?? 0} / ${escapeHtml(c.unit || 'kg')}</td>
-          <td>${c.quantity_available ?? c.quantity ?? 0} ${escapeHtml(c.unit || 'kg')}</td>
+          <td>${escapeHtml(c.farmer_name || 'Farmer #' + c.farmer_id)}<br><small style="color:var(--ink-soft);">${escapeHtml(c.farmer_location || '')}</small></td>
+          <td><span class="category-badge">${escapeHtml(c.category || 'General')}</span></td>
+          <td>₹${c.price_per_kg ?? c.price ?? 0} / kg</td>
+          <td>${Number(c.quantity_available ?? c.quantity ?? 0)} kg</td>
           <td>
-            <span class="status-badge ${c.moderation_status === 'suspended' ? 'status-cancelled' : c.moderation_status === 'flagged' ? 'status-pending' : 'status-delivered'}">
-              ${escapeHtml(c.moderation_status || 'active')}
+            <span class="status-badge ${isPaused ? 'status-cancelled' : 'status-delivered'}">
+              ${isPaused ? 'Paused' : 'Active'}
             </span>
           </td>
           <td>
-            <div style="display:flex; gap:6px;">
-              ${c.moderation_status !== 'active' ? `
-                <button class="btn-primary btn-small" onclick="updateCropModeration(${c.id}, 'active')">Approve</button>
-              ` : ''}
-              ${c.moderation_status !== 'flagged' ? `
-                <button class="btn-secondary btn-small" onclick="updateCropModeration(${c.id}, 'flagged')">Flag</button>
-              ` : ''}
-              ${c.moderation_status !== 'suspended' ? `
-                <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="updateCropModeration(${c.id}, 'suspended')">Suspend</button>
-              ` : ''}
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${isPaused ? `
+                <button class="btn-primary btn-small" onclick="updateCropModeration(${c.id}, 'active')">Restore Stock</button>
+              ` : `
+                <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="updateCropModeration(${c.id}, 'paused')">Pause Listing</button>
+              `}
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     } catch (err) {
       console.error(err);
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load crops.</td></tr>';
@@ -383,20 +412,23 @@
   }
 
   window.updateCropModeration = async function (cropId, status) {
-    const reason = prompt(`Enter reason for setting crop moderation status to ${status}:`, status === 'active' ? 'Reviewed and approved' : 'Inspection required');
-    if (!reason) return;
+    const promptMsg = status === 'paused'
+      ? 'Enter reason for pausing this listing (sets available quantity to 0):'
+      : 'Enter restoration reason (note: farmer sets final stock quantity):';
+    const reason = prompt(promptMsg, status === 'paused' ? 'Paused during quality inspection' : 'Approved and restored');
+    if (!reason || !reason.trim()) return;
 
     try {
       const res = await adminFetch(`/admin/crops/${cropId}/moderation`, {
         method: 'PUT',
-        body: JSON.stringify({ status, reason })
+        body: JSON.stringify({ status, reason: reason.trim() })
       });
       const data = await res.json();
       if (res.ok) {
-        showToast(data.message || 'Crop moderation updated', 'success');
+        showToast(data.message || `Crop listing updated to ${status}`, 'success');
         loadAdminCrops();
       } else {
-        showToast(data.error || 'Failed to moderate crop', 'error');
+        showToast(data.error || 'Failed to update crop', 'error');
       }
     } catch (err) {
       showToast('Connection failed', 'error');
@@ -404,49 +436,232 @@
   };
 
   // ============================================================================
-  // 5. ORDERS & OVERRIDE
+  // 5. ORDERS & OVERRIDE (Approval, Rejection, Details, Driver Assignment)
   // ============================================================================
+  let cachedAdminOrders = [];
+  let orderSearchTimer = null;
+  window.debounceAdminOrders = function () {
+    clearTimeout(orderSearchTimer);
+    orderSearchTimer = setTimeout(loadAdminOrders, 300);
+  };
+
   async function loadAdminOrders() {
+    const search = (document.getElementById('adminOrderSearch')?.value || '').trim();
     const status = document.getElementById('adminOrderStatusFilter')?.value || '';
     const tbody = document.querySelector('#adminOrdersTable tbody');
     if (!tbody) return;
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Fetching orders...</td></tr>';
 
     try {
-      const res = await adminFetch(`/admin/orders?status=${status}`);
+      const qs = new URLSearchParams({ search, status });
+      const res = await adminFetch(`/admin/orders?${qs.toString()}`);
       if (!res.ok) throw new Error('Failed to fetch orders');
       const data = await res.json();
       const orders = Array.isArray(data) ? data : (data.orders || []);
+      cachedAdminOrders = orders;
 
       if (orders.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No orders found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No matching orders found.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = orders.map(o => `
+      tbody.innerHTML = orders.map(o => {
+        const st = String(o.status || 'pending').toLowerCase();
+        const isPending = st === 'pending';
+        const isRejectable = st === 'pending' || st === 'accepted';
+        const isAssignable = !o.delivery_partner_name && ['accepted', 'processing', 'shipped'].includes(st);
+        const canAssignPrompt = !o.delivery_partner_name && isPending;
+        return `
         <tr>
-          <td><strong>#ORD-${o.id}</strong></td>
-          <td>${escapeHtml(o.buyer_name || 'Buyer #' + o.buyer_id)}</td>
-          <td>${escapeHtml(o.farmer_name || 'Farmer #' + o.farmer_id)}</td>
-          <td>${escapeHtml(o.crop_name || 'Crop')} (${o.quantity} kg)</td>
-          <td><strong>₹${Number(o.total_price || 0).toLocaleString('en-IN')}</strong></td>
-          <td><span class="status-badge status-${o.status}">${escapeHtml(o.status)}</span></td>
-          <td>${o.delivery_partner_name ? escapeHtml(o.delivery_partner_name) : '<em style="color:#8A9A90;">Unassigned</em>'}</td>
           <td>
-            <div style="display:flex; gap:6px;">
-              <button class="btn-secondary btn-small" onclick="openOverrideModal(${o.id}, '${o.status}')">Override</button>
-              ${!o.delivery_partner_name && o.status !== 'cancelled' && o.status !== 'delivered' ? `
-                <button class="btn-primary btn-small" onclick="openAssignDriverModal(${o.id})">Assign Driver</button>
+            <strong>#ORD-${o.id}</strong>
+            ${o.invoice_number ? `<br><small style="color:var(--ink-soft); font-family:monospace;">${escapeHtml(o.invoice_number)}</small>` : ''}
+          </td>
+          <td>
+            <strong>${escapeHtml(o.buyer_name || 'Buyer #' + o.buyer_id)}</strong>
+            ${o.buyer_email ? `<br><small style="color:var(--ink-soft);">${escapeHtml(o.buyer_email)}</small>` : ''}
+          </td>
+          <td>
+            <strong>${escapeHtml(o.farmer_name || (o.farmer_id ? 'Farmer #' + o.farmer_id : 'Farmer'))}</strong>
+            ${o.farmer_location ? `<br><small style="color:var(--ink-soft);">${escapeHtml(o.farmer_location)}</small>` : ''}
+          </td>
+          <td>${escapeHtml(o.crop_name || 'Crop')} (${Number(o.quantity || 0)} kg)</td>
+          <td>
+            <strong>₹${Number(o.total_price || 0).toLocaleString('en-IN')}</strong>
+            ${o.payment_status ? `<br><small style="color:var(--ink-soft);">Pay: ${escapeHtml(o.payment_status)}</small>` : ''}
+          </td>
+          <td><span class="status-badge status-${escapeHtml(st)}">${escapeHtml(st)}</span></td>
+          <td>
+            ${o.delivery_partner_name
+              ? `<strong>${escapeHtml(o.delivery_partner_name)}</strong><br><small style="color:var(--ink-soft);">${escapeHtml(o.delivery_status || 'assigned')}</small>`
+              : '<em style="color:#8A9A90;">Unassigned</em>'}
+          </td>
+          <td>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn-secondary btn-small" onclick="openOrderDetailsModal(${o.id})">Details</button>
+              ${isPending ? `
+                <button class="btn-primary btn-small" onclick="approveAdminOrder(${o.id})">Approve</button>
               ` : ''}
+              ${isRejectable ? `
+                <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="rejectAdminOrder(${o.id})">Reject</button>
+              ` : ''}
+              ${isAssignable ? `
+                <button class="btn-primary btn-small" style="background:#D97706; border-color:#D97706;" onclick="openAssignDriverModal(${o.id})">Assign Driver</button>
+              ` : (canAssignPrompt ? `
+                <button class="btn-secondary btn-small" title="Approve this order before assigning a driver" onclick="showToast('Approve order #ORD-${o.id} first before assigning a delivery partner.', 'info')">Assign Driver</button>
+              ` : '')}
+              <button class="btn-secondary btn-small" onclick="openOverrideModal(${o.id}, '${escapeHtml(st)}')">Override</button>
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     } catch (err) {
       console.error(err);
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load orders.</td></tr>';
     }
   }
+
+  window.openOrderDetailsModal = async function (orderId) {
+    const modal = document.getElementById('orderDetailsModal');
+    const titleEl = document.getElementById('orderDetailsTitle');
+    const bodyEl = document.getElementById('orderDetailsBody');
+    if (!modal || !bodyEl) return;
+
+    if (titleEl) titleEl.textContent = `Order Details — #ORD-${orderId}`;
+    bodyEl.innerHTML = '<p style="color:var(--ink-soft);">Loading complete order record...</p>';
+    modal.style.display = 'flex';
+
+    try {
+      const res = await adminFetch(`/admin/orders/${orderId}`);
+      const data = await res.json();
+      if (!res.ok) {
+        bodyEl.innerHTML = `<p style="color:#DC2626;">${escapeHtml(data.error || 'Could not load order details')}</p>`;
+        return;
+      }
+      const o = data.order || {};
+      const history = Array.isArray(data.history) ? data.history : [];
+      const st = String(o.status || 'pending').toLowerCase();
+
+      bodyEl.innerHTML = `
+        <div class="admin-detail-grid">
+          <div class="admin-detail-card">
+            <div style="font-size:11px; text-transform:uppercase; color:var(--ink-muted); font-weight:700; margin-bottom:4px;">Order &amp; Produce</div>
+            <div><strong>#ORD-${o.id}</strong> · <span class="status-badge status-${escapeHtml(st)}">${escapeHtml(st)}</span></div>
+            <div style="margin-top:6px;">${escapeHtml(o.crop_name || 'Crop')} (${escapeHtml(o.category || 'General')})</div>
+            <div>Quantity: <strong>${Number(o.quantity || 0)} kg</strong> × ₹${Number(o.price_per_kg || 0).toLocaleString('en-IN')}/kg</div>
+            <div>Total: <strong>₹${Number(o.total_price || 0).toLocaleString('en-IN')}</strong></div>
+            <div style="margin-top:4px; color:var(--ink-soft);">Invoice: <code>${escapeHtml(o.invoice_number || 'Pending generation')}</code></div>
+            <div style="color:var(--ink-soft);">Payment: ${escapeHtml(o.payment_status || 'pending')} (${escapeHtml(o.payment_method || 'platform')})</div>
+          </div>
+
+          <div class="admin-detail-card">
+            <div style="font-size:11px; text-transform:uppercase; color:var(--ink-muted); font-weight:700; margin-bottom:4px;">Buyer</div>
+            <div><strong>${escapeHtml(o.buyer_name || 'Buyer #' + o.buyer_id)}</strong></div>
+            <div>${escapeHtml(o.buyer_email || '—')}</div>
+            <div>${escapeHtml(o.buyer_phone || '—')}</div>
+            <div style="margin-top:4px; color:var(--ink-soft);">Address: ${escapeHtml(o.delivery_address || o.buyer_location || 'Not provided')}</div>
+          </div>
+
+          <div class="admin-detail-card">
+            <div style="font-size:11px; text-transform:uppercase; color:var(--ink-muted); font-weight:700; margin-bottom:4px;">Farmer</div>
+            <div><strong>${escapeHtml(o.farmer_name || (o.farmer_id ? 'Farmer #' + o.farmer_id : '—'))}</strong></div>
+            <div>${escapeHtml(o.farmer_email || '—')}</div>
+            <div>${escapeHtml(o.farmer_phone || '—')}</div>
+            <div style="margin-top:4px; color:var(--ink-soft);">Farm: ${escapeHtml(o.farmer_location || '—')}</div>
+          </div>
+
+          <div class="admin-detail-card">
+            <div style="font-size:11px; text-transform:uppercase; color:var(--ink-muted); font-weight:700; margin-bottom:4px;">Logistics &amp; Partner</div>
+            <div>Partner: <strong>${escapeHtml(o.delivery_partner_name || 'Unassigned')}</strong></div>
+            <div>Assignment Status: ${escapeHtml(o.delivery_status || 'not assigned')}</div>
+            ${o.delivery_partner_phone ? `<div>Phone: ${escapeHtml(o.delivery_partner_phone)}</div>` : ''}
+            ${o.vehicle_number ? `<div>Vehicle: ${escapeHtml(o.vehicle_type || '')} (${escapeHtml(o.vehicle_number)})</div>` : ''}
+            ${o.estimated_delivery ? `<div>ETA: ${new Date(o.estimated_delivery).toLocaleString('en-IN')}</div>` : ''}
+          </div>
+        </div>
+
+        <div style="margin-top:8px; margin-bottom:16px;">
+          <h4 style="margin:0 0 8px 0; font-size:14px;">Order Status History</h4>
+          ${history.length === 0
+            ? '<p style="font-size:13px; color:var(--ink-soft);">No status history entries recorded yet.</p>'
+            : `<div style="display:flex; flex-direction:column; gap:6px;">
+                ${history.map(h => `
+                  <div style="border:1px solid var(--border-light); border-radius:6px; padding:8px 10px; font-size:12.5px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                    <div>
+                      <span class="status-badge status-${escapeHtml(h.status || 'pending')}">${escapeHtml(h.status)}</span>
+                      <span style="margin-left:6px; color:var(--ink);">${escapeHtml(h.note || h.notes || '')}</span>
+                    </div>
+                    <div style="color:var(--ink-muted);">${h.created_at ? new Date(h.created_at).toLocaleString('en-IN') : ''}</div>
+                  </div>
+                `).join('')}
+              </div>`}
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; border-top:1px solid var(--border-light); padding-top:12px;">
+          ${st === 'pending' ? `<button class="btn-primary btn-small" onclick="approveAdminOrder(${o.id})">Approve Order</button>` : ''}
+          ${(st === 'pending' || st === 'accepted') ? `<button class="btn-secondary btn-small" style="color:#DC2626;" onclick="rejectAdminOrder(${o.id})">Reject Order</button>` : ''}
+          ${!o.delivery_partner_name && ['accepted', 'processing', 'shipped'].includes(st) ? `<button class="btn-primary btn-small" style="background:#D97706; border-color:#D97706;" onclick="closeOrderDetailsModal(); openAssignDriverModal(${o.id});">Assign Driver</button>` : ''}
+          <button class="btn-secondary btn-small" onclick="closeOrderDetailsModal(); openOverrideModal(${o.id}, '${escapeHtml(st)}');">Override Status</button>
+          <button class="btn-secondary btn-small" onclick="closeOrderDetailsModal()">Close</button>
+        </div>
+      `;
+    } catch (err) {
+      console.error('Order details error:', err);
+      bodyEl.innerHTML = '<p style="color:#DC2626;">Connection error while loading order details.</p>';
+    }
+  };
+
+  window.closeOrderDetailsModal = function () {
+    const modal = document.getElementById('orderDetailsModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.approveAdminOrder = async function (orderId) {
+    const note = prompt(`Confirm approving Order #ORD-${orderId}? Enter an optional approval note:`, 'Approved by platform administrator');
+    if (note === null) return;
+
+    try {
+      const res = await adminFetch(`/admin/orders/${orderId}/approve`, {
+        method: 'PUT',
+        body: JSON.stringify({ note: note.trim() || 'Order approved by administrator' })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || `Order #ORD-${orderId} approved`, 'success');
+        closeOrderDetailsModal();
+        loadAdminOrders();
+        loadAdminMetrics();
+      } else {
+        showToast(data.error || 'Could not approve order', 'error');
+      }
+    } catch (err) {
+      showToast('Server connection failed during approval', 'error');
+    }
+  };
+
+  window.rejectAdminOrder = async function (orderId) {
+    const reason = prompt(`Enter rejection reason for Order #ORD-${orderId} (stock will be restored automatically):`, 'Order rejected by platform administrator');
+    if (!reason || !reason.trim()) return;
+
+    try {
+      const res = await adminFetch(`/admin/orders/${orderId}/reject`, {
+        method: 'PUT',
+        body: JSON.stringify({ reason: reason.trim() })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(data.message || `Order #ORD-${orderId} rejected and stock restored`, 'success');
+        closeOrderDetailsModal();
+        loadAdminOrders();
+        loadAdminMetrics();
+      } else {
+        showToast(data.error || 'Could not reject order', 'error');
+      }
+    } catch (err) {
+      showToast('Server connection failed during rejection', 'error');
+    }
+  };
 
   window.openOverrideModal = function (orderId, currentStatus) {
     document.getElementById('overrideOrderId').value = orderId;
@@ -481,9 +696,10 @@
       });
       const data = await res.json();
       if (res.ok) {
-        showToast('Order status overridden successfully and logged to audit trail.', 'success');
+        showToast(data.message || 'Order status overridden successfully and logged to audit trail.', 'success');
         closeOverrideModal();
         loadAdminOrders();
+        loadAdminMetrics();
       } else {
         showToast(data.error || 'Override failed', 'error');
       }
@@ -497,24 +713,42 @@
   // Driver Assignment
   window.openAssignDriverModal = async function (orderId) {
     document.getElementById('assignDriverOrderId').value = orderId;
+    const summaryEl = document.getElementById('assignOrderSummary');
+    const orderObj = cachedAdminOrders.find(o => Number(o.id) === Number(orderId));
+    if (summaryEl) {
+      summaryEl.innerHTML = orderObj
+        ? `Assigning driver for <strong>#ORD-${orderObj.id}</strong> — ${escapeHtml(orderObj.crop_name || 'Crop')} (${Number(orderObj.quantity || 0)} kg) · Farmer: <strong>${escapeHtml(orderObj.farmer_name || '')}</strong> → Buyer: <strong>${escapeHtml(orderObj.buyer_name || '')}</strong>`
+        : `Assigning active delivery partner for <strong>#ORD-${orderId}</strong>`;
+    }
+
+    const etaEl = document.getElementById('assignEstimatedDelivery');
+    const notesEl = document.getElementById('assignDriverNotes');
+    if (etaEl) etaEl.value = '';
+    if (notesEl) notesEl.value = '';
+
     const select = document.getElementById('selectDeliveryPartner');
-    select.innerHTML = '<option value="">Loading partners...</option>';
+    select.innerHTML = '<option value="">Loading active partners...</option>';
     const modal = document.getElementById('assignDriverModal');
     if (modal) modal.style.display = 'flex';
 
     try {
-      const res = await adminFetch('/admin/users?role=delivery_partner&status=active');
+      const res = await adminFetch('/delivery/partners');
+      if (!res.ok) throw new Error('Could not load fleet');
       const data = await res.json();
-      const partners = Array.isArray(data) ? data : (data.users || []);
-      if (partners.length === 0) {
-        select.innerHTML = '<option value="">No active delivery partners registered</option>';
+      const allPartners = Array.isArray(data) ? data : (data.partners || data.users || []);
+      const activePartners = allPartners.filter(p => String(p.status || '').toLowerCase() === 'active');
+
+      if (activePartners.length === 0) {
+        select.innerHTML = '<option value="">No active delivery partners available</option>';
       } else {
-        select.innerHTML = '<option value="">Select a delivery partner</option>' + partners.map(p => `
-          <option value="${p.id}">${escapeHtml(p.name)} (${escapeHtml(p.location || 'Fleet')})</option>
+        select.innerHTML = '<option value="">Select an active delivery partner</option>' + activePartners.map(p => `
+          <option value="${p.id}">
+            ${escapeHtml(p.name)} — ${escapeHtml(p.vehicle_type || 'Vehicle')} (${escapeHtml(p.vehicle_number || 'No Plate')}) · ${escapeHtml(p.operating_district || p.location || 'Fleet')} · Active: ${Number(p.active_assignments || 0)}
+          </option>
         `).join('');
       }
     } catch (err) {
-      select.innerHTML = '<option value="">Failed to load partners</option>';
+      select.innerHTML = '<option value="">Failed to load delivery partners</option>';
     }
   };
 
@@ -526,26 +760,40 @@
   window.submitDriverAssignment = async function () {
     const orderId = document.getElementById('assignDriverOrderId').value;
     const partnerId = document.getElementById('selectDeliveryPartner').value;
+    const estimatedDelivery = document.getElementById('assignEstimatedDelivery')?.value || null;
+    const notes = document.getElementById('assignDriverNotes')?.value?.trim() || null;
+
     if (!partnerId) {
-      alert('Please choose a delivery partner.');
+      alert('Please choose an active delivery partner.');
       return;
     }
+
+    const btn = document.getElementById('btnSubmitAssignDriver');
+    setLoading(btn, true);
 
     try {
       const res = await adminFetch('/delivery/assign', {
         method: 'POST',
-        body: JSON.stringify({ order_id: orderId, delivery_partner_id: partnerId })
+        body: JSON.stringify({
+          order_id: Number(orderId),
+          delivery_partner_id: Number(partnerId),
+          estimated_delivery: estimatedDelivery,
+          notes
+        })
       });
       const data = await res.json();
       if (res.ok) {
-        showToast('Delivery partner assigned to shipment!', 'success');
+        showToast(data.message || 'Delivery partner assigned to shipment!', 'success');
         closeAssignDriverModal();
         loadAdminOrders();
+        loadAdminFleet();
       } else {
-        showToast(data.error || 'Assignment failed', 'error');
+        showToast(data.error || 'Delivery partner assignment failed', 'error');
       }
     } catch (err) {
-      showToast('Connection failed', 'error');
+      showToast('Server connection failed while assigning driver', 'error');
+    } finally {
+      setLoading(btn, false);
     }
   };
 
@@ -1112,34 +1360,42 @@
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Loading dispute tickets...</td></tr>';
 
     try {
-      const res = await adminFetch('/complaints/admin/all');
+      const res = await adminFetch('/complaints/all');
+      if (!res.ok) throw new Error('Failed to fetch complaints');
       const data = await res.json();
-      const complaints = data.complaints || [];
+      const complaints = Array.isArray(data) ? data : (data.complaints || []);
 
       if (complaints.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No open dispute tickets.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No dispute tickets filed yet.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = complaints.map(c => `
+      tbody.innerHTML = complaints.map(c => {
+        const st = String(c.status || 'open').toLowerCase();
+        const isFinal = st === 'resolved' || st === 'closed';
+        const badgeCls = st === 'resolved' ? 'status-delivered' : st === 'closed' ? 'status-cancelled' : 'status-pending';
+        return `
         <tr>
           <td><strong>#TKT-${c.id}</strong></td>
-          <td>${escapeHtml(c.user_name || 'User #' + c.user_id)}</td>
+          <td>${escapeHtml(c.complainant_name || c.user_name || 'User #' + c.user_id)}<br><small style="color:var(--ink-soft);">${escapeHtml(c.complainant_email || '')}</small></td>
           <td>${c.order_id ? `#ORD-${c.order_id}` : 'General'}</td>
-          <td><span class="category-badge">${escapeHtml(c.category)}</span></td>
+          <td><span class="category-badge">${escapeHtml(c.category || 'general')}</span></td>
           <td>
-            <strong>${escapeHtml(c.subject)}</strong><br>
-            <span style="font-size:0.85rem; color:var(--ink-soft);">${escapeHtml(c.description)}</span>
+            <strong>${escapeHtml(c.subject || 'Dispute')}</strong><br>
+            <span style="font-size:0.85rem; color:var(--ink-soft);">${escapeHtml(c.description || '')}</span>
           </td>
-          <td><span class="status-badge status-${c.status}">${escapeHtml(c.status)}</span></td>
-          <td>${escapeHtml(c.resolution_notes || 'Pending investigation')}</td>
+          <td><span class="status-badge ${badgeCls}">${escapeHtml(st)}</span></td>
+          <td>${escapeHtml(c.admin_notes || c.resolution_notes || 'Pending investigation')}</td>
           <td>
-            ${c.status !== 'resolved' && c.status !== 'dismissed' ? `
-              <button class="btn-primary btn-small" onclick="openResolveModal(${c.id})">Resolve</button>
-            ` : '<span style="color:#15803D; font-size:0.85rem;">Completed</span>'}
+            <div style="display:flex; gap:6px;">
+              <button class="btn-${isFinal ? 'secondary' : 'primary'} btn-small" onclick="openResolveModal(${c.id})">
+                ${isFinal ? 'Update Note' : 'Resolve'}
+              </button>
+            </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     } catch (err) {
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load complaints.</td></tr>';
     }
@@ -1170,13 +1426,14 @@
     try {
       const res = await adminFetch(`/complaints/${ticketId}/resolve`, {
         method: 'PUT',
-        body: JSON.stringify({ status, resolution_notes: notes })
+        body: JSON.stringify({ status, admin_notes: notes })
       });
       const data = await res.json();
       if (res.ok) {
-        showToast('Dispute ticket updated!', 'success');
+        showToast(data.message || 'Dispute ticket updated!', 'success');
         closeResolveModal();
         loadAdminComplaints();
+        loadAdminMetrics();
       } else {
         showToast(data.error || 'Failed to resolve ticket', 'error');
       }
@@ -1195,27 +1452,38 @@
 
     try {
       const res = await adminFetch('/admin/audit-logs?limit=100');
+      if (!res.ok) throw new Error('Failed to fetch audit logs');
       const data = await res.json();
-      const logs = data.audit_logs || [];
+      const logs = Array.isArray(data) ? data : (data.audit_logs || []);
 
       if (logs.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">No audit events recorded.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = logs.map(l => `
+      tbody.innerHTML = logs.map(l => {
+        const actorId = l.actor_id ?? l.user_id;
+        const actorName = l.actor_name || l.user_name || (actorId ? `User #${actorId}` : 'System');
+        const actorRole = l.actor_role || l.user_role || 'system';
+        const entity = l.target_entity || l.resource_type || 'system';
+        const entityId = l.target_id || l.resource_id;
+        const detailsText = typeof l.details === 'object' && l.details !== null
+          ? JSON.stringify(l.details)
+          : String(l.details || l.metadata || '—');
+        return `
         <tr>
           <td>#${l.id}</td>
-          <td>${new Date(l.created_at).toLocaleString('en-IN')}</td>
-          <td>${l.user_id ? `#${l.user_id}` : 'System'} (${escapeHtml(l.user_role || 'anon')})</td>
+          <td>${l.created_at ? new Date(l.created_at).toLocaleString('en-IN') : '—'}</td>
+          <td><strong>${escapeHtml(actorName)}</strong> <small style="color:var(--ink-soft);">(${escapeHtml(actorRole)})</small></td>
           <td><span class="audit-code">${escapeHtml(l.action)}</span></td>
-          <td>${escapeHtml(l.resource_type)} ${l.resource_id ? '#' + l.resource_id : ''}</td>
+          <td>${escapeHtml(entity)} ${entityId ? '#' + escapeHtml(String(entityId)) : ''}</td>
           <td><code>${escapeHtml(l.ip_address || '—')}</code></td>
-          <td style="font-size:0.8rem; font-family:monospace; max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(l.metadata || '')}">
-            ${escapeHtml(l.metadata || '—')}
+          <td style="font-size:0.8rem; font-family:monospace; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(detailsText)}">
+            ${escapeHtml(detailsText)}
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     } catch (err) {
       tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#DC2626; padding:20px;">Failed to load audit logs.</td></tr>';
     }
@@ -1227,13 +1495,23 @@
   async function loadAdminSettings() {
     try {
       const res = await adminFetch('/admin/settings');
-      if (res.ok) {
-        const data = await res.json();
-        const s = data.settings || {};
-        if (s.platform_fee_percent != null) document.getElementById('settingCommission').value = s.platform_fee_percent;
-        if (s.max_negotiation_discount_pct != null) document.getElementById('settingMaxDiscount').value = s.max_negotiation_discount_pct;
-        if (s.maintenance_mode != null) document.getElementById('settingMaintenance').value = String(s.maintenance_mode);
+      if (!res.ok) return;
+      const data = await res.json();
+      const map = {};
+      if (Array.isArray(data)) {
+        data.forEach(item => {
+          if (item && item.setting_key) map[item.setting_key] = item.setting_value;
+        });
+      } else if (data && data.settings && typeof data.settings === 'object') {
+        Object.assign(map, data.settings);
       }
+
+      if (map.platform_fee_percent != null) document.getElementById('settingCommission').value = map.platform_fee_percent;
+      if (map.delivery_flat_rate != null) document.getElementById('settingDeliveryRate').value = map.delivery_flat_rate;
+      if (map.require_listing_approval != null) document.getElementById('settingRequireListingApproval').value = String(map.require_listing_approval);
+      if (map.enable_ai_crop_assessment != null) document.getElementById('settingEnableAiCrop').value = String(map.enable_ai_crop_assessment);
+      if (map.enable_nasa_soil_moisture != null) document.getElementById('settingEnableNasaSoil').value = String(map.enable_nasa_soil_moisture);
+      if (map.enable_public_traceability != null) document.getElementById('settingEnableTraceability').value = String(map.enable_public_traceability);
     } catch (err) {
       console.error('Settings load error:', err);
     }
@@ -1246,20 +1524,23 @@
       const btn = document.getElementById('btnSaveSettings');
       setLoading(btn, true);
 
-      const payload = {
-        platform_fee_percent: parseFloat(document.getElementById('settingCommission').value),
-        max_negotiation_discount_pct: parseFloat(document.getElementById('settingMaxDiscount').value),
-        maintenance_mode: document.getElementById('settingMaintenance').value === 'true'
+      const settingsPayload = {
+        platform_fee_percent: String(parseFloat(document.getElementById('settingCommission').value || '2.5')),
+        delivery_flat_rate: String(parseFloat(document.getElementById('settingDeliveryRate').value || '150')),
+        require_listing_approval: document.getElementById('settingRequireListingApproval').value,
+        enable_ai_crop_assessment: document.getElementById('settingEnableAiCrop').value,
+        enable_nasa_soil_moisture: document.getElementById('settingEnableNasaSoil').value,
+        enable_public_traceability: document.getElementById('settingEnableTraceability').value
       };
 
       try {
         const res = await adminFetch('/admin/settings', {
           method: 'PUT',
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ settings: settingsPayload })
         });
         const data = await res.json();
         if (res.ok) {
-          showToast('Platform settings saved successfully!', 'success');
+          showToast(data.message || 'Platform settings saved successfully!', 'success');
         } else {
           showToast(data.error || 'Failed to save settings', 'error');
         }
