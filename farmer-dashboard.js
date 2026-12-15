@@ -2265,49 +2265,74 @@ window.fetchNasaMoistureByDistrict = function(districtKey) {
   window.fetchNasaMoisture(lat, lng);
 };
 
-// Lab Reports
+// Lab Reports (My Soil Reports)
 window.loadFarmerLabReports = async function() {
   const tbody = document.querySelector('#farmerLabReportsTable tbody');
   if (!tbody) return;
 
   try {
-    const res = await fetch(`${API_BASE_URL}/soil-health/lab-reports`, {
+    const res = await fetch(`${API_BASE_URL}/soil-health/lab-reports/farmer/${user.id}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     const data = await res.json();
-    const reports = data.reports || [];
+    const reports = Array.isArray(data) ? data : (data.reports || []);
 
     if (reports.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px;">No lab reports recorded. Click "+ Upload Lab Test Report" to register your soil parameters.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No soil laboratory reports uploaded yet. Click "+ Upload Soil Report" to add a PDF or image report.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = reports.map(r => `
-      <tr>
-        <td>${r.sample_date ? new Date(r.sample_date).toLocaleDateString('en-IN') : '—'}</td>
-        <td><strong>${escapeHtml(r.lab_name)}</strong></td>
-        <td><code>${escapeHtml(r.report_number)}</code></td>
-        <td><strong>${r.ph_level}</strong> (${r.ph_level < 6.5 ? 'Acidic' : r.ph_level > 7.5 ? 'Alkaline' : 'Optimal'})</td>
-        <td>${r.organic_carbon_pct ? r.organic_carbon_pct + '%' : '—'}</td>
-        <td>${r.nitrogen_kg_ha || 0} : ${r.phosphorus_kg_ha || 0} : ${r.potassium_kg_ha || 0}</td>
-        <td>${r.electrical_conductivity_ds_m ? r.electrical_conductivity_ds_m + ' dS/m' : '—'}</td>
-        <td>${escapeHtml(r.soil_texture || 'Loam')}</td>
-        <td>
-          <span class="status-badge ${r.verification_status === 'verified' ? 'status-delivered' : 'status-pending'}">
-            ${escapeHtml(r.verification_status || 'verified')}
-          </span>
-        </td>
-        <td>
-          ${r.report_document_url ? `<a href="${escapeHtml(r.report_document_url)}" target="_blank" class="nav-link">View Doc ↗</a>` : '—'}
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = reports.map(r => {
+      const sDate = r.sample_date ? new Date(r.sample_date).toLocaleDateString('en-IN') : '—';
+      const tDate = r.testing_date ? new Date(r.testing_date).toLocaleDateString('en-IN') : '—';
+      const npk = (r.nitrogen != null || r.phosphorus != null || r.potassium != null)
+        ? `${r.nitrogen ?? '—'} : ${r.phosphorus ?? '—'} : ${r.potassium ?? '—'}`
+        : '—';
+      const ocEc = [
+        r.organic_carbon != null ? `OC: ${r.organic_carbon}%` : null,
+        r.electrical_conductivity != null ? `EC: ${r.electrical_conductivity} dS/m` : null
+      ].filter(Boolean).join(' · ') || '—';
+
+      const st = String(r.status || 'pending_review');
+      const badgeCls = st === 'verified' ? 'status-delivered' : st === 'rejected' ? 'status-cancelled' : 'status-pending';
+
+      return `
+        <tr>
+          <td>
+            <div style="font-size:12px;">Sample: ${sDate}</div>
+            <div style="font-size:12px; color:var(--ink-soft);">Report: ${tDate}</div>
+          </td>
+          <td>
+            <strong>${escapeHtml(r.lab_name)}</strong><br>
+            <span style="font-size:12px; color:var(--ink-soft);">📍 ${escapeHtml(r.farm_location || '—')}</span>
+            ${r.report_number ? `<br><code>${escapeHtml(r.report_number)}</code>` : ''}
+          </td>
+          <td>${r.ph != null ? `<strong>${r.ph}</strong>` : '—'}</td>
+          <td>${npk}</td>
+          <td style="font-size:12px;">${ocEc}</td>
+          <td>${r.soil_texture ? escapeHtml(r.soil_texture) : '—'}</td>
+          <td>
+            <span class="status-badge ${badgeCls}">${escapeHtml(st.replace(/_/g, ' '))}</span>
+            ${r.admin_notes ? `<div style="font-size:11px; color:var(--ink-soft); margin-top:4px;">${escapeHtml(r.admin_notes)}</div>` : ''}
+          </td>
+          <td>
+            ${r.has_document ? `
+              <button type="button" class="btn-secondary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/soil-health/lab-reports/${r.id}/download', 'soil-report-${r.id}.pdf', '${token}')">
+                Download
+              </button>
+            ` : '—'}
+          </td>
+        </tr>
+      `;
+    }).join('');
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#DC2626; padding:20px;">Could not load lab reports.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Could not load soil reports.</td></tr>';
   }
 };
 
 window.openUploadLabReportModal = function() {
+  const locEl = document.getElementById('labFarmLocation');
+  if (locEl && !locEl.value && user.location) locEl.value = user.location;
   const m = document.getElementById('uploadLabReportModal');
   if (m) m.style.display = 'flex';
 };
@@ -2319,18 +2344,39 @@ window.closeUploadLabReportModal = function() {
 
 window.handleUploadLabReport = async function(e) {
   e.preventDefault();
+  const fileInput = document.getElementById('labReportFile');
+  let docMeta = null;
+  if (fileInput && fileInput.files && fileInput.files[0]) {
+    try {
+      docMeta = await readDocumentFileAsDataUrl(fileInput.files[0]);
+    } catch (fileErr) {
+      showToast(fileErr.message, 'error');
+      return;
+    }
+  }
+
+  const numOrNull = (id) => {
+    const v = document.getElementById(id)?.value;
+    return v !== '' && v != null && !isNaN(parseFloat(v)) ? parseFloat(v) : null;
+  };
+
   const payload = {
-    sample_date: document.getElementById('labSampleDate').value,
+    farm_location: document.getElementById('labFarmLocation').value.trim(),
     lab_name: document.getElementById('labName').value.trim(),
-    report_number: document.getElementById('labReportNumber').value.trim(),
-    soil_texture: document.getElementById('labSoilTexture').value,
-    ph_level: parseFloat(document.getElementById('labPh').value),
-    organic_carbon_pct: parseFloat(document.getElementById('labOrganicCarbon').value),
-    nitrogen_kg_ha: parseFloat(document.getElementById('labNitrogen').value) || null,
-    phosphorus_kg_ha: parseFloat(document.getElementById('labPhosphorus').value) || null,
-    potassium_kg_ha: parseFloat(document.getElementById('labPotassium').value) || null,
-    electrical_conductivity_ds_m: parseFloat(document.getElementById('labEc').value) || null,
-    report_document_url: document.getElementById('labReportDoc').value.trim() || null
+    sample_date: document.getElementById('labSampleDate').value || null,
+    testing_date: document.getElementById('labTestingDate').value || null,
+    report_number: document.getElementById('labReportNumber').value.trim() || null,
+    soil_texture: document.getElementById('labSoilTexture').value || null,
+    ph: numOrNull('labPh'),
+    organic_carbon: numOrNull('labOrganicCarbon'),
+    nitrogen: numOrNull('labNitrogen'),
+    phosphorus: numOrNull('labPhosphorus'),
+    potassium: numOrNull('labPotassium'),
+    electrical_conductivity: numOrNull('labEc'),
+    document_data: docMeta ? docMeta.dataUrl : null,
+    document_name: docMeta ? docMeta.name : null,
+    document_mime: docMeta ? docMeta.mime : null,
+    document_url: document.getElementById('labReportDoc').value.trim() || null
   };
 
   try {
@@ -2344,51 +2390,72 @@ window.handleUploadLabReport = async function(e) {
     });
     const data = await res.json();
     if (res.ok) {
-      showToast('Soil test report saved successfully!', 'success');
+      showToast('Soil laboratory report uploaded successfully!', 'success');
       closeUploadLabReportModal();
       document.getElementById('uploadLabReportForm').reset();
       window.loadFarmerLabReports();
     } else {
-      showToast(data.error || 'Failed to save report', 'error');
+      showToast(data.error || 'Failed to save soil report', 'error');
     }
   } catch (err) {
     showToast('Connection failed', 'error');
   }
 };
 
-// Farm Services Catalog & Bookings
+// Farm Services (Equipment & Cold-Chain)
+function renderServiceCardHtml(s) {
+  const priceLabel = Number(s.price) > 0
+    ? `₹${Number(s.price).toLocaleString('en-IN')} / ${escapeHtml(s.pricing_unit || 'unit')}`
+    : 'Quotation / On Request';
+  const loc = s.location || [s.district, s.state].filter(Boolean).join(', ') || 'Regional';
+  return `
+    <div class="crop-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+          <span class="category-badge">${escapeHtml(s.service_type || s.provider_category || 'Service')}</span>
+          <span style="font-weight:700; color:var(--primary); font-size:0.95rem;">${priceLabel}</span>
+        </div>
+        <h4 style="margin:4px 0 6px 0;">${escapeHtml(s.title)}</h4>
+        ${s.description ? `<p style="font-size:12.5px; color:var(--ink-soft); margin-bottom:8px;">${escapeHtml(s.description)}</p>` : ''}
+        <div style="font-size:12px; color:var(--ink-soft); display:flex; flex-direction:column; gap:3px;">
+          <div>Provider: <strong>${escapeHtml(s.provider_name)}</strong></div>
+          <div>📍 Location: ${escapeHtml(loc)}</div>
+          ${s.capacity ? `<div>📦 Capacity: ${escapeHtml(s.capacity)}</div>` : ''}
+          ${s.availability_note ? `<div>🕒 Availability: ${escapeHtml(s.availability_note)}</div>` : ''}
+          ${s.contact_phone ? `<div>📞 Contact: ${escapeHtml(s.contact_phone)}</div>` : ''}
+        </div>
+      </div>
+      <button type="button" class="btn-primary btn-small" style="margin-top:14px; width:100%;" onclick="openBookServiceModal(${s.id}, '${escapeHtml(s.title)}', '${escapeHtml(s.provider_name)}')">
+        Request Service
+      </button>
+    </div>
+  `;
+}
+
 window.loadFarmServicesCatalog = async function() {
-  const container = document.getElementById('farmServicesCatalogGrid');
-  if (!container) return;
+  const eqGrid = document.getElementById('equipmentServicesGrid');
+  const ccGrid = document.getElementById('coldChainServicesGrid');
+  if (!eqGrid || !ccGrid) return;
 
   try {
-    const res = await fetch(`${API_BASE_URL}/farm-services`);
+    const res = await fetch(`${API_BASE_URL}/farm-services/services`);
     const data = await res.json();
-    const services = data.services || [];
+    const services = Array.isArray(data) ? data : (data.services || []);
 
-    if (services.length === 0) {
-      container.innerHTML = '<p style="text-align:center; grid-column:1/-1;">No farm services listed yet.</p>';
-      return;
-    }
+    const equipment = services.filter(s => (s.service_group || 'equipment') === 'equipment');
+    const coldChain = services.filter(s => s.service_group === 'cold_chain');
 
-    container.innerHTML = services.map(s => `
-      <div class="crop-card" style="display:flex; flex-direction:column; justify-content:space-between;">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-            <span class="category-badge">${escapeHtml(s.category)}</span>
-            <span style="font-weight:700; color:var(--primary); font-size:1.1rem;">₹${s.base_price_inr} / ${escapeHtml(s.unit)}</span>
-          </div>
-          <h4 style="margin:4px 0 6px 0;">${escapeHtml(s.service_name)}</h4>
-          <p style="font-size:12px; color:var(--ink-soft); margin-bottom:8px;">${escapeHtml(s.description)}</p>
-          <div style="font-size:11px; color:var(--ink-muted);">Provider: <strong>${escapeHtml(s.provider_name)}</strong> · ${escapeHtml(s.service_region || 'Local Hub')}</div>
-        </div>
-        <button type="button" class="btn-primary btn-small" style="margin-top:14px; width:100%;" onclick="openBookServiceModal(${s.id}, '${escapeHtml(s.service_name)}', '${escapeHtml(s.provider_name)}')">
-          Book Service
-        </button>
-      </div>
-    `).join('');
+    eqGrid.innerHTML = equipment.length > 0
+      ? equipment.map(renderServiceCardHtml).join('')
+      : '<div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--ink-soft);">No equipment service providers available yet. Administrators can add verified tractor, harvester, and machinery providers from the Admin Console.</div>';
+
+    ccGrid.innerHTML = coldChain.length > 0
+      ? coldChain.map(renderServiceCardHtml).join('')
+      : '<div style="grid-column:1/-1; text-align:center; padding:24px; color:var(--ink-soft);">No cold-chain service providers available yet. Administrators can add verified cold storage and refrigerated transport providers from the Admin Console.</div>';
   } catch (err) {
-    container.innerHTML = '<p style="color:#DC2626; grid-column:1/-1;">Could not load services catalog.</p>';
+    const errHtml = '<p style="color:#DC2626; grid-column:1/-1;">Could not load services catalog.</p>';
+    eqGrid.innerHTML = errHtml;
+    ccGrid.innerHTML = errHtml;
   }
 };
 
@@ -2396,6 +2463,8 @@ window.openBookServiceModal = function(serviceId, name, provider) {
   document.getElementById('bookingServiceId').value = serviceId;
   document.getElementById('bookingServiceName').textContent = name;
   document.getElementById('bookingProviderName').textContent = `Provider: ${provider}`;
+  const locInput = document.getElementById('bookingLocation');
+  if (locInput && !locInput.value && user.location) locInput.value = user.location;
   const m = document.getElementById('bookServiceModal');
   if (m) m.style.display = 'flex';
 };
@@ -2407,35 +2476,31 @@ window.closeBookServiceModal = function() {
 
 window.handleBookServiceSubmit = async function(e) {
   e.preventDefault();
-  const serviceId = document.getElementById('bookingServiceId').value;
-  const preferredDate = document.getElementById('bookingDate').value;
-  const fieldSize = document.getElementById('bookingFieldSize').value;
-  const cropType = document.getElementById('bookingCropType').value.trim();
-  const notes = document.getElementById('bookingNotes').value.trim();
+  const payload = {
+    service_id: parseInt(document.getElementById('bookingServiceId').value, 10),
+    booking_date: document.getElementById('bookingDate').value,
+    farm_location: document.getElementById('bookingLocation').value.trim(),
+    quantity_needed: document.getElementById('bookingQuantityNeeded').value.trim() || null,
+    notes: document.getElementById('bookingNotes').value.trim()
+  };
 
   try {
-    const res = await fetch(`${API_BASE_URL}/farm-services/bookings`, {
+    const res = await fetch(`${API_BASE_URL}/farm-services/book`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${token}`
       },
-      body: JSON.stringify({
-        service_id: parseInt(serviceId),
-        preferred_date: preferredDate,
-        field_size_acres: parseFloat(fieldSize),
-        crop_type: cropType,
-        notes: notes
-      })
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
     if (res.ok) {
-      showToast('Service booking request dispatched to provider!', 'success');
+      showToast('Service request submitted successfully!', 'success');
       closeBookServiceModal();
       document.getElementById('bookServiceForm').reset();
       window.loadFarmerServiceBookings();
     } else {
-      showToast(data.error || 'Booking failed', 'error');
+      showToast(data.error || 'Failed to submit request', 'error');
     }
   } catch (err) {
     showToast('Connection failed', 'error');
@@ -2451,25 +2516,29 @@ window.loadFarmerServiceBookings = async function() {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     const data = await res.json();
-    const bookings = data.bookings || [];
+    const bookings = Array.isArray(data) ? data : (data.bookings || []);
 
     if (bookings.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px;">No service bookings placed yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px;">No service requests submitted yet.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = bookings.map(b => `
-      <tr>
-        <td><strong>#BKG-${b.id}</strong></td>
-        <td>${escapeHtml(b.service_name)}</td>
-        <td>${escapeHtml(b.provider_name)}</td>
-        <td>${b.preferred_date ? new Date(b.preferred_date).toLocaleDateString('en-IN') : 'Scheduled'}</td>
-        <td>${b.field_size_acres || 1} Acres (${escapeHtml(b.crop_type || 'Field')})</td>
-        <td><span class="status-badge status-${b.status}">${escapeHtml(b.status)}</span></td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = bookings.map(b => {
+      const st = String(b.status || 'submitted');
+      const badgeCls = (st === 'accepted' || st === 'completed') ? 'status-delivered' : st === 'rejected' ? 'status-cancelled' : 'status-pending';
+      return `
+        <tr>
+          <td><strong>#REQ-${b.id}</strong></td>
+          <td>${escapeHtml(b.service_title || b.service_name || 'Service')}</td>
+          <td>${escapeHtml(b.provider_name)}</td>
+          <td>${b.booking_date ? new Date(b.booking_date).toLocaleDateString('en-IN') : '—'}</td>
+          <td>${escapeHtml(b.farm_location || '—')}${b.quantity_needed ? ` (${escapeHtml(b.quantity_needed)})` : ''}</td>
+          <td><span class="status-badge ${badgeCls}">${escapeHtml(st.replace(/_/g, ' '))}</span></td>
+        </tr>
+      `;
+    }).join('');
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#DC2626; padding:16px;">Failed to load bookings.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#DC2626; padding:16px;">Failed to load service requests.</td></tr>';
   }
 };
 
@@ -2480,84 +2549,119 @@ window.loadFarmerInvoices = async function() {
   const tbody = document.querySelector('#farmerInvoicesTable tbody');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px;">Fetching sales invoices...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">Fetching sales invoices...</td></tr>';
 
   try {
-    const res = await fetch(`${API_BASE_URL}/invoices/user/${user.id}`, {
+    const res = await fetch(`${API_BASE_URL}/invoices/farmer/${user.id}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
+    if (!res.ok) throw new Error('Failed to fetch sales invoices');
     const data = await res.json();
-    const invoices = data.invoices || [];
+    const invoices = Array.isArray(data) ? data : (data.invoices || []);
 
     if (invoices.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px;">No sales invoices generated yet. Invoices generate automatically upon order fulfillment.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">No sales invoices generated yet. Invoices generate automatically when orders are confirmed or delivered.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = invoices.map(inv => `
-      <tr>
-        <td><strong>${escapeHtml(inv.invoice_number)}</strong></td>
-        <td>${inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-IN') : '—'}</td>
-        <td>#ORD-${inv.order_id}</td>
-        <td>${escapeHtml(inv.buyer_name || 'Buyer')}</td>
-        <td>${escapeHtml(inv.crop_name || 'Crop Produce')} (${inv.quantity || 1} kg)</td>
-        <td>₹${Number(inv.subtotal_inr || 0).toLocaleString('en-IN')}</td>
-        <td>₹${Number(inv.platform_fee_inr || 0).toLocaleString('en-IN')}</td>
-        <td><strong>₹${Number(inv.total_amount_inr || 0).toLocaleString('en-IN')}</strong></td>
-        <td><span class="category-badge" style="background:#E0F2FE; color:#0369A1;">GST Exempt</span></td>
-        <td>
-          <a href="${API_BASE_URL}/invoices/${inv.id}/print" target="_blank" class="btn-secondary btn-small" style="display:inline-block; text-decoration:none;">
-            Print / PDF 📄
-          </a>
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = invoices.map(inv => {
+      const pStatus = String(inv.payment_status || 'pending').toLowerCase();
+      const badgeCls = pStatus === 'completed' ? 'status-delivered' : (pStatus === 'cancelled' || pStatus === 'refunded') ? 'status-cancelled' : 'status-pending';
+      const dateStr = inv.order_date || inv.invoice_date;
+      return `
+        <tr>
+          <td><strong>${escapeHtml(inv.invoice_number)}</strong></td>
+          <td>${dateStr ? new Date(dateStr).toLocaleDateString('en-IN') : '—'}</td>
+          <td>#ORD-${inv.order_id}</td>
+          <td>
+            <strong>${escapeHtml(inv.buyer_name || 'Buyer')}</strong>
+            ${inv.buyer_district || inv.buyer_location ? `<br><span style="font-size:11px; color:var(--ink-soft);">${escapeHtml(inv.buyer_district || inv.buyer_location)}</span>` : ''}
+          </td>
+          <td>${escapeHtml(inv.crop_name || 'Produce')} (${inv.quantity || 1} kg)</td>
+          <td><strong>₹${Number(inv.subtotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
+          <td style="font-size:12px;">
+            Deliv: ₹${Number(inv.delivery_charges || 0).toFixed(2)}<br>
+            Fee: ₹${Number(inv.platform_fee || 0).toFixed(2)}
+          </td>
+          <td><span class="status-badge ${badgeCls}">${escapeHtml(pStatus)}</span></td>
+          <td>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-primary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/invoices/${inv.id}/pdf', '${escapeHtml(inv.invoice_number)}.pdf', '${token}')">
+                Download PDF
+              </button>
+              <button type="button" class="btn-secondary btn-small" onclick="openAuthenticatedHtml('${API_BASE_URL}/invoices/${inv.id}/print', '${token}')">
+                View
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#DC2626; padding:20px;">Failed to load invoices.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#DC2626; padding:20px;">Failed to load sales invoices.</td></tr>';
   }
 };
 
 // ============================================================================
-// 22. CERTIFICATES & ORGANIC STATUS MODULE
+// 22. MY CERTIFICATES & ORGANIC STATUS MODULE
 // ============================================================================
 window.loadFarmerCertificates = async function() {
   const tbody = document.querySelector('#farmerCertificatesTable tbody');
+  const labelEl = document.getElementById('farmerOrganicLabel');
+  const badgeEl = document.getElementById('farmerOrganicBadge');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Loading certificates...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">Loading certificates...</td></tr>';
 
   try {
     const res = await fetch(`${API_BASE_URL}/certificates/farmer/${user.id}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     const data = await res.json();
-    const certs = data.certificates || [];
+    const certs = Array.isArray(data) ? data : (data.certificates || []);
+    const organicStatus = data.organic_status || 'Not Certified';
+
+    if (labelEl) labelEl.textContent = organicStatus;
+    if (badgeEl) {
+      badgeEl.textContent = organicStatus;
+      badgeEl.className = 'status-badge ' + (
+        organicStatus === 'Verified Organic Certificate' ? 'status-delivered' :
+        organicStatus === 'Certificate Expired' ? 'status-cancelled' : 'status-pending'
+      );
+    }
 
     if (certs.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No certificates on file. Submit your organic or GAP certification to receive verified buyer badges.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">No certificates submitted yet. Upload an organic or quality certificate for administrative review.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = certs.map(c => `
-      <tr>
-        <td><strong>${escapeHtml(c.certificate_type)}</strong></td>
-        <td>${escapeHtml(c.issuing_authority || '—')}</td>
-        <td><code>${escapeHtml(c.certificate_number)}</code></td>
-        <td>${c.issue_date ? new Date(c.issue_date).toLocaleDateString('en-IN') : '—'}</td>
-        <td>${c.expiry_date ? new Date(c.expiry_date).toLocaleDateString('en-IN') : 'No Expiry'}</td>
-        <td>
-          ${c.document_url ? `<a href="${escapeHtml(c.document_url)}" target="_blank" class="nav-link">View Doc ↗</a>` : '—'}
-        </td>
-        <td>
-          <span class="status-badge ${c.verification_status === 'approved' ? 'status-delivered' : c.verification_status === 'rejected' ? 'status-cancelled' : 'status-pending'}">
-            ${escapeHtml(c.verification_status || 'pending_review')}
-          </span>
-        </td>
-        <td style="font-size:12px; color:var(--ink-soft);">${escapeHtml(c.verification_notes || 'Under review')}</td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = certs.map(c => {
+      const st = String(c.verification_status || 'pending');
+      const cls = st === 'verified' ? 'status-delivered' : (st === 'rejected' || st === 'expired') ? 'status-cancelled' : 'status-pending';
+      const notes = c.rejection_reason || c.additional_info_request || (st === 'verified' ? 'Verified' : 'Awaiting admin review');
+      return `
+        <tr>
+          <td><strong>${escapeHtml(c.certificate_type)}</strong></td>
+          <td>${escapeHtml(c.issuing_authority || '—')}</td>
+          <td><code>${escapeHtml(c.certificate_number || '—')}</code></td>
+          <td>
+            <div style="font-size:12px;">Issued: ${c.issue_date ? new Date(c.issue_date).toLocaleDateString('en-IN') : '—'}</div>
+            <div style="font-size:12px; color:var(--ink-soft);">Exp: ${c.expiry_date ? new Date(c.expiry_date).toLocaleDateString('en-IN') : 'N/A'}</div>
+          </td>
+          <td>
+            ${c.has_document ? `
+              <button type="button" class="btn-secondary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/certificates/${c.id}/download', 'certificate-${c.id}.pdf', '${token}')">
+                Download
+              </button>
+            ` : '—'}
+          </td>
+          <td><span class="status-badge ${cls}">${escapeHtml(st.replace(/_/g, ' '))}</span></td>
+          <td style="font-size:12px; color:var(--ink-soft);">${escapeHtml(notes)}</td>
+        </tr>
+      `;
+    }).join('');
   } catch (err) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load certificates.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#DC2626; padding:20px;">Failed to load certificates.</td></tr>';
   }
 };
 
@@ -2573,13 +2677,33 @@ window.closeUploadCertModal = function() {
 
 window.handleUploadCertSubmit = async function(e) {
   e.preventDefault();
+  const fileInput = document.getElementById('certDocFile');
+  let docMeta = null;
+  if (fileInput && fileInput.files && fileInput.files[0]) {
+    try {
+      docMeta = await readDocumentFileAsDataUrl(fileInput.files[0]);
+    } catch (fileErr) {
+      showToast(fileErr.message, 'error');
+      return;
+    }
+  }
+
+  const docUrl = document.getElementById('certDocUrl').value.trim();
+  if (!docMeta && !docUrl) {
+    showToast('Please attach a certificate file (PDF/image) or provide a document URL.', 'error');
+    return;
+  }
+
   const payload = {
     certificate_type: document.getElementById('certType').value,
     issuing_authority: document.getElementById('certAuthority').value.trim(),
-    certificate_number: document.getElementById('certNumber').value.trim(),
+    certificate_number: document.getElementById('certNumber').value.trim() || null,
     issue_date: document.getElementById('certIssueDate').value,
     expiry_date: document.getElementById('certExpiryDate').value || null,
-    document_url: document.getElementById('certDocUrl').value.trim()
+    document_data: docMeta ? docMeta.dataUrl : null,
+    document_name: docMeta ? docMeta.name : null,
+    document_mime: docMeta ? docMeta.mime : null,
+    document_url: docUrl || null
   };
 
   try {
@@ -2593,7 +2717,7 @@ window.handleUploadCertSubmit = async function(e) {
     });
     const data = await res.json();
     if (res.ok) {
-      showToast('Certificate submitted for administrative verification!', 'success');
+      showToast('Certificate submitted! Verification is pending admin review.', 'success');
       closeUploadCertModal();
       document.getElementById('uploadCertForm').reset();
       window.loadFarmerCertificates();

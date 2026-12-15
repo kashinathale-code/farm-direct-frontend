@@ -158,6 +158,37 @@
             <span class="nav-item-label">Certificates Review</span>
           </button>
 
+          <button class="nav-item" id="navAdminInvoices" onclick="showAdminSection('adminInvoicesView', 'Platform Invoices & Billing', 'navAdminInvoices')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </span>
+            <span class="nav-item-label">Platform Invoices</span>
+          </button>
+
+          <button class="nav-item" id="navAdminSoilReports" onclick="showAdminSection('adminSoilReportsView', 'Soil Lab Reports Verification', 'navAdminSoilReports')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </span>
+            <span class="nav-item-label">Soil Lab Reports</span>
+          </button>
+
+          <button class="nav-item" id="navAdminFarmServices" onclick="showAdminSection('adminFarmServicesView', 'Equipment & Cold-Chain Services', 'navAdminFarmServices')">
+            <span class="nav-item-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+              </svg>
+            </span>
+            <span class="nav-item-label">Farm Services</span>
+          </button>
+
           <button class="nav-item" id="navAdminComplaints" onclick="showAdminSection('adminComplaintsView', 'Support Tickets & Disputes', 'navAdminComplaints')">
             <span class="nav-item-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -671,6 +702,219 @@
                   </thead>
                   <tbody>
                     <tr><td colspan="7" style="text-align:center; padding:20px;">Loading full audit trail...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 7B: PLATFORM INVOICES & BILLING -->
+        <section id="adminInvoicesView" class="dashboard-view">
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div>
+                <h3>Platform Sales &amp; Purchase Invoices</h3>
+                <p>Search by invoice number or order ID, filter by payment status and date range, and inspect or download receipts.</p>
+              </div>
+              <button class="btn-secondary btn-small" onclick="loadAdminInvoices()">↻ Refresh</button>
+            </div>
+            <div class="card-body">
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                <input type="text" id="adminInvSearch" placeholder="Search INV-# or Order ID or user..." style="flex:1; min-width:200px; padding:8px 12px; border:1px solid var(--border); border-radius:6px;">
+                <select id="adminInvStatus" class="fd-select" style="width:160px;">
+                  <option value="">All Statuses</option>
+                  <option value="completed">Completed</option>
+                  <option value="pending">Pending</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="refunded">Refunded</option>
+                </select>
+                <input type="date" id="adminInvStart" style="padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                <input type="date" id="adminInvEnd" style="padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                <button class="btn-primary btn-small" onclick="loadAdminInvoices()">Apply Filter</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table" id="adminInvoicesTable">
+                  <thead>
+                    <tr>
+                      <th>Invoice #</th>
+                      <th>Order / Date</th>
+                      <th>Buyer</th>
+                      <th>Farmer</th>
+                      <th>Crop &amp; Qty</th>
+                      <th>Total (₹)</th>
+                      <th>Payment Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="8" style="text-align:center; padding:20px;">Loading platform invoices...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 7C: SOIL LAB REPORTS REVIEW -->
+        <section id="adminSoilReportsView" class="dashboard-view">
+          <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div>
+                <h3>Laboratory Soil Test Reports Verification</h3>
+                <p>Inspect uploaded PDF/image soil health cards, verify reported NPK/pH values, and approve or reject submissions.</p>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <select id="adminSoilStatusFilter" class="fd-select" onchange="loadAdminSoilReports()" style="width:170px;">
+                  <option value="">All Reports</option>
+                  <option value="uploaded">Uploaded</option>
+                  <option value="pending_review">Pending Review</option>
+                  <option value="verified">Verified</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <button class="btn-secondary btn-small" onclick="loadAdminSoilReports()">↻ Refresh</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="data-table" id="adminSoilReportsTable">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Farmer</th>
+                      <th>Lab &amp; Location</th>
+                      <th>Dates</th>
+                      <th>Reported Parameters</th>
+                      <th>Document</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="8" style="text-align:center; padding:20px;">Loading soil test reports...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 7D: FARM SERVICES & BOOKING REQUESTS -->
+        <section id="adminFarmServicesView" class="dashboard-view">
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header">
+              <h3>Add Verified Equipment or Cold-Chain Service</h3>
+              <p>Register authentic machinery rental providers and cold storage/logistics operators. Empty unless explicitly added.</p>
+            </div>
+            <div class="card-body">
+              <form id="adminAddServiceForm" onsubmit="handleAdminAddFarmService(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                <div>
+                  <label class="field-label">Provider Name *</label>
+                  <input type="text" id="admSvcProviderName" required placeholder="e.g. Sahyadri Agri Equipments" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div>
+                  <label class="field-label">Service Category *</label>
+                  <select id="admSvcGroup" class="fd-select" required>
+                    <option value="equipment">Equipment Service</option>
+                    <option value="cold_chain">Cold-Chain Service</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Specific Type *</label>
+                  <input type="text" id="admSvcCategory" required placeholder="e.g. Tractor Rental / Cold Storage" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div>
+                  <label class="field-label">Service Title *</label>
+                  <input type="text" id="admSvcTitle" required placeholder="e.g. 55HP Tractor with Rotavator" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div>
+                  <label class="field-label">District *</label>
+                  <input type="text" id="admSvcDistrict" required placeholder="e.g. Pune" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div>
+                  <label class="field-label">Location / Coverage Area</label>
+                  <input type="text" id="admSvcLocation" placeholder="e.g. Baramati & Indapur Taluka" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div>
+                  <label class="field-label">Contact Phone</label>
+                  <input type="text" id="admSvcPhone" placeholder="Phone number" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div>
+                  <label class="field-label">Price (₹) &amp; Unit</label>
+                  <div style="display:flex; gap:6px;">
+                    <input type="number" step="0.01" id="admSvcPrice" placeholder="0" style="width:55%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                    <input type="text" id="admSvcUnit" value="per_day" placeholder="per_day" style="width:45%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label">Capacity (Cold-Chain / Equipment)</label>
+                  <input type="text" id="admSvcCapacity" placeholder="e.g. 500 MT or 50 HP" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div style="grid-column:span 2;">
+                  <label class="field-label">Description &amp; Availability Note</label>
+                  <input type="text" id="admSvcDesc" placeholder="Details about equipment/cold storage specifications" style="width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px;">
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                  <button type="submit" class="btn-primary" style="width:100%;">+ Add Service Listing</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <h3>Registered Providers &amp; Service Listings</h3>
+                <p>Approve, edit, activate, or deactivate equipment and cold-chain providers.</p>
+              </div>
+              <button class="btn-secondary btn-small" onclick="loadAdminFarmServices()">↻ Refresh</button>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="data-table" id="adminServicesListTable">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Provider &amp; Contact</th>
+                      <th>Group &amp; Type</th>
+                      <th>Service Title</th>
+                      <th>Location &amp; Capacity</th>
+                      <th>Pricing</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="8" style="text-align:center; padding:20px;">Loading service listings...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Farmer Service Booking Requests</h3>
+              <p>Review farmer requests and update booking status (Submitted, Under Review, Accepted, Rejected, Completed).</p>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="data-table" id="adminServiceBookingsTable">
+                  <thead>
+                    <tr>
+                      <th>Req ID</th>
+                      <th>Farmer</th>
+                      <th>Service &amp; Provider</th>
+                      <th>Required Date</th>
+                      <th>Location &amp; Qty</th>
+                      <th>Notes</th>
+                      <th>Status</th>
+                      <th>Update Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td colspan="8" style="text-align:center; padding:20px;">Loading booking requests...</td></tr>
                   </tbody>
                 </table>
               </div>

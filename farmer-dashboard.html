@@ -1314,8 +1314,8 @@
             
             <div class="filter-pills" id="soilHealthNavTabs">
               <button class="pill active" id="tabNasaBtn" onclick="switchSoilSubTab('nasa')">🛰️ NASA Satellite Moisture</button>
-              <button class="pill" id="tabLabBtn" onclick="switchSoilSubTab('lab')">🧪 Lab Soil Test Reports</button>
-              <button class="pill" id="tabServicesBtn" onclick="switchSoilSubTab('services')">🚜 Farm Services Catalog</button>
+              <button class="pill" id="tabLabBtn" onclick="switchSoilSubTab('lab')">🧪 My Soil Reports</button>
+              <button class="pill" id="tabServicesBtn" onclick="switchSoilSubTab('services')">🚜 Farm Services</button>
             </div>
           </div>
 
@@ -1382,69 +1382,74 @@
             </div>
           </div>
 
-          <!-- SUB-TAB 2: LAB SOIL TEST REPORTS -->
+          <!-- SUB-TAB 2: MY SOIL REPORTS (LABORATORY) -->
           <div id="subTabLabContainer" style="display:none;">
             <div class="card-box" style="margin-bottom:20px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
                 <div>
-                  <h3 style="margin:0 0 4px 0;">Laboratory Soil Test Reports</h3>
-                  <span style="font-size:12px; color:var(--ink-soft);">Accredited agricultural soil testing laboratory records</span>
+                  <h3 style="margin:0 0 4px 0;">My Soil Reports (Laboratory Tests)</h3>
+                  <span style="font-size:12px; color:var(--ink-soft);">Separate from NASA satellite estimates. Upload official PDF or image soil test reports for your farm.</span>
                 </div>
-                <button type="button" class="btn-primary btn-small" onclick="openUploadLabReportModal()">+ Upload Lab Test Report</button>
+                <button type="button" class="btn-primary btn-small" onclick="openUploadLabReportModal()">+ Upload Soil Report</button>
               </div>
 
               <div class="table-responsive">
                 <table class="data-table" id="farmerLabReportsTable">
                   <thead>
                     <tr>
-                      <th>Sample Date</th>
-                      <th>Testing Lab</th>
-                      <th>Report Number</th>
+                      <th>Dates (Sample / Report)</th>
+                      <th>Laboratory & Farm Location</th>
                       <th>Soil pH</th>
-                      <th>Org. Carbon (%)</th>
-                      <th>NPK (N-P-K kg/ha)</th>
-                      <th>EC (dS/m)</th>
+                      <th>NPK (kg/ha)</th>
+                      <th>Org. C / EC</th>
                       <th>Texture</th>
-                      <th>Verification</th>
-                      <th>Action</th>
+                      <th>Status</th>
+                      <th>Report File</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr><td colspan="10" style="text-align:center; padding:20px;">Loading lab test records...</td></tr>
+                    <tr><td colspan="8" style="text-align:center; padding:20px;">Loading soil reports...</td></tr>
                   </tbody>
                 </table>
               </div>
             </div>
           </div>
 
-          <!-- SUB-TAB 3: FARM SERVICES CATALOG -->
+          <!-- SUB-TAB 3: FARM SERVICES (EQUIPMENT & COLD-CHAIN) -->
           <div id="subTabServicesContainer" style="display:none;">
             <div class="card-box" style="margin-bottom:20px;">
-              <h3 style="margin:0 0 4px 0;">Agricultural Equipment & Cold-Chain Services</h3>
-              <p style="font-size:12px; color:var(--ink-soft); margin-bottom:16px;">Book certified local service providers for machinery rental, cold storage, transport, and spraying.</p>
+              <h3 style="margin:0 0 4px 0;">A. Equipment Services</h3>
+              <p style="font-size:12px; color:var(--ink-soft); margin-bottom:16px;">Tractor, harvester, sprayer, cultivator, and irrigation machinery providers registered by Farm Direct.</p>
+              <div class="crops-grid" id="equipmentServicesGrid">
+                <div style="grid-column:1/-1; text-align:center; padding:16px; color:var(--ink-soft);">Loading equipment services...</div>
+              </div>
+            </div>
 
-              <div class="crops-grid" id="farmServicesCatalogGrid">
-                <!-- Dynamically populated from /api/farm-services -->
+            <div class="card-box" style="margin-bottom:20px;">
+              <h3 style="margin:0 0 4px 0;">B. Cold-Chain Services</h3>
+              <p style="font-size:12px; color:var(--ink-soft); margin-bottom:16px;">Cold storage facilities, refrigerated transport, and temperature-controlled produce hubs.</p>
+              <div class="crops-grid" id="coldChainServicesGrid">
+                <div style="grid-column:1/-1; text-align:center; padding:16px; color:var(--ink-soft);">Loading cold-chain services...</div>
               </div>
             </div>
 
             <!-- Active Bookings Box -->
             <div class="card-box">
-              <h3 style="margin:0 0 4px 0;">My Active Service Bookings</h3>
+              <h3 style="margin:0 0 4px 0;">My Service Requests</h3>
               <div class="table-responsive" style="margin-top:12px;">
                 <table class="data-table" id="farmerServiceBookingsTable">
                   <thead>
                     <tr>
-                      <th>Booking #</th>
+                      <th>Request #</th>
                       <th>Service</th>
                       <th>Provider</th>
-                      <th>Scheduled Date</th>
-                      <th>Field Size</th>
+                      <th>Required Date</th>
+                      <th>Location & Quantity</th>
                       <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr><td colspan="6" style="text-align:center; padding:16px;">Loading service bookings...</td></tr>
+                    <tr><td colspan="6" style="text-align:center; padding:16px;">Loading service requests...</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -1459,7 +1464,7 @@
           <div class="section-title-row">
             <div>
               <h2>Sales Invoices & Billing</h2>
-              <p>Official tax invoices and digital receipts generated for fulfilled buyer purchase orders.</p>
+              <p>Official sales invoices generated automatically for your confirmed and delivered Farm Direct orders.</p>
             </div>
           </div>
 
@@ -1468,20 +1473,19 @@
               <table class="data-table" id="farmerInvoicesTable">
                 <thead>
                   <tr>
-                    <th>Invoice Number</th>
-                    <th>Invoice Date</th>
+                    <th>Invoice #</th>
+                    <th>Order Date</th>
                     <th>Order ID</th>
-                    <th>Buyer Name</th>
-                    <th>Produce & Quantity</th>
-                    <th>Subtotal</th>
-                    <th>Platform Fee</th>
-                    <th>Net Payout</th>
-                    <th>GST Status</th>
-                    <th>Print / PDF</th>
+                    <th>Customer</th>
+                    <th>Produce & Qty</th>
+                    <th>Order Amount</th>
+                    <th>Fees & Delivery</th>
+                    <th>Payment Status</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td colspan="10" style="text-align:center; padding:20px;">Loading invoices...</td></tr>
+                  <tr><td colspan="9" style="text-align:center; padding:20px;">Loading invoices...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1489,15 +1493,23 @@
         </section>
 
         <!-- ================================================================
-             VIEW 21: CERTIFICATES & ORGANIC STATUS
+             VIEW 21: MY CERTIFICATES & ORGANIC STATUS
              ================================================================ -->
         <section id="certificatesView" class="page-view">
           <div class="section-title-row">
             <div>
-              <h2>Certificates & Organic Status</h2>
-              <p>Manage your accredited organic farming, Good Agricultural Practices (GAP), and government agricultural certifications.</p>
+              <h2>My Certificates & Organic Status</h2>
+              <p>Upload organic, quality, and agricultural certificates. Organic badges appear only after administrative approval.</p>
             </div>
-            <button type="button" class="btn-primary btn-small" onclick="openUploadCertModal()">+ Submit New Certificate</button>
+            <button type="button" class="btn-primary btn-small" onclick="openUploadCertModal()">+ Upload Certificate</button>
+          </div>
+
+          <div class="card-box" id="farmerOrganicStatusBanner" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <span style="font-size:12px; color:var(--ink-soft); display:block;">Current Profile & Crop Organic Status</span>
+              <strong id="farmerOrganicLabel" style="font-size:1.05rem;">Checking status...</strong>
+            </div>
+            <span id="farmerOrganicBadge" class="status-badge status-pending">Not Certified</span>
           </div>
 
           <div class="card-box">
@@ -1506,17 +1518,16 @@
                 <thead>
                   <tr>
                     <th>Certificate Type</th>
-                    <th>Issuing Authority</th>
-                    <th>Certificate Number</th>
-                    <th>Issue Date</th>
-                    <th>Expiry Date</th>
+                    <th>Issuing Organization</th>
+                    <th>Certificate #</th>
+                    <th>Issue / Expiry</th>
                     <th>Document</th>
                     <th>Status</th>
-                    <th>Admin Notes</th>
+                    <th>Reviewer Notes</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td colspan="8" style="text-align:center; padding:20px;">Loading certificates...</td></tr>
+                  <tr><td colspan="7" style="text-align:center; padding:20px;">Loading certificates...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1716,73 +1727,90 @@
   <!-- UPLOAD LAB SOIL TEST REPORT MODAL -->
   <div id="uploadLabReportModal" class="modal-overlay" style="display:none">
     <div class="modal-box" style="max-width:620px;">
-      <h3>Upload Laboratory Soil Test Report</h3>
-      <p style="font-size:12px; color:var(--ink-soft); margin-bottom:16px;">
-        Record certified chemical lab parameters (pH, N, P, K, EC) for crop advisory and buyer transparency.
+      <h3>Upload Soil Laboratory Report</h3>
+      <p style="font-size:12px; color:var(--ink-soft); margin-bottom:14px;">
+        Upload your soil lab PDF/image and enter only the parameters present on your actual report.
       </p>
       <form id="uploadLabReportForm" onsubmit="handleUploadLabReport(event)">
         <div class="form-grid-2">
           <div class="input-group">
-            <label class="field-label" for="labSampleDate">Sample Collection Date *</label>
-            <input type="date" id="labSampleDate" required>
+            <label class="field-label" for="labFarmLocation">Farm Location *</label>
+            <input type="text" id="labFarmLocation" placeholder="e.g. Baramati, Pune" required>
           </div>
           <div class="input-group">
-            <label class="field-label" for="labName">Testing Laboratory Name *</label>
+            <label class="field-label" for="labName">Laboratory Name *</label>
             <input type="text" id="labName" placeholder="e.g. Krishi Vigyan Kendra Soil Lab" required>
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="input-group">
-            <label class="field-label" for="labReportNumber">Report / Reference Number *</label>
-            <input type="text" id="labReportNumber" placeholder="e.g. SL-2026-904" required>
+            <label class="field-label" for="labSampleDate">Sample Collection Date</label>
+            <input type="date" id="labSampleDate">
           </div>
           <div class="input-group">
-            <label class="field-label" for="labSoilTexture">Soil Texture *</label>
-            <select id="labSoilTexture" required>
+            <label class="field-label" for="labTestingDate">Report / Testing Date</label>
+            <input type="date" id="labTestingDate">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label class="field-label" for="labReportNumber">Report Number (Optional)</label>
+            <input type="text" id="labReportNumber" placeholder="e.g. SL-2026-904">
+          </div>
+          <div class="input-group">
+            <label class="field-label" for="labSoilTexture">Soil Texture (Optional)</label>
+            <select id="labSoilTexture">
+              <option value="">Not specified</option>
               <option value="Clay">Clay</option>
               <option value="Clay Loam">Clay Loam</option>
-              <option value="Loam" selected>Loam</option>
+              <option value="Loam">Loam</option>
               <option value="Sandy Loam">Sandy Loam</option>
-              <option value="Black Cotton Soil">Black Cotton Soil (Regur)</option>
+              <option value="Black Cotton Soil">Black Cotton Soil</option>
             </select>
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="input-group">
-            <label class="field-label" for="labPh">Soil pH Level (0-14) *</label>
-            <input type="number" id="labPh" step="0.1" min="3" max="11" placeholder="e.g. 6.8 (Neutral)" required>
+            <label class="field-label" for="labPh">Soil pH (Optional)</label>
+            <input type="number" id="labPh" step="0.1" min="0" max="14" placeholder="e.g. 6.8">
           </div>
           <div class="input-group">
-            <label class="field-label" for="labOrganicCarbon">Organic Carbon (%) *</label>
-            <input type="number" id="labOrganicCarbon" step="0.01" min="0" max="10" placeholder="e.g. 0.75%" required>
+            <label class="field-label" for="labOrganicCarbon">Organic Carbon % (Optional)</label>
+            <input type="number" id="labOrganicCarbon" step="0.01" min="0" max="100" placeholder="e.g. 0.75">
           </div>
         </div>
 
         <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-bottom:14px;">
           <div class="input-group">
             <label class="field-label" for="labNitrogen">Nitrogen (N kg/ha)</label>
-            <input type="number" id="labNitrogen" step="1" placeholder="e.g. 280">
+            <input type="number" id="labNitrogen" step="0.1" placeholder="Optional">
           </div>
           <div class="input-group">
             <label class="field-label" for="labPhosphorus">Phosphorus (P kg/ha)</label>
-            <input type="number" id="labPhosphorus" step="0.5" placeholder="e.g. 22">
+            <input type="number" id="labPhosphorus" step="0.1" placeholder="Optional">
           </div>
           <div class="input-group">
             <label class="field-label" for="labPotassium">Potassium (K kg/ha)</label>
-            <input type="number" id="labPotassium" step="1" placeholder="e.g. 310">
+            <input type="number" id="labPotassium" step="0.1" placeholder="Optional">
           </div>
         </div>
 
         <div class="input-group">
-          <label class="field-label" for="labEc">Electrical Conductivity (EC dS/m)</label>
-          <input type="number" id="labEc" step="0.01" placeholder="e.g. 0.45 (Normal)">
+          <label class="field-label" for="labEc">Electrical Conductivity (EC dS/m) (Optional)</label>
+          <input type="number" id="labEc" step="0.01" placeholder="Optional">
         </div>
 
         <div class="input-group">
-          <label class="field-label" for="labReportDoc">Official Lab Certificate Link / Doc URL (Optional)</label>
-          <input type="url" id="labReportDoc" placeholder="https://drive.google.com/... or file link">
+          <label class="field-label" for="labReportFile">Upload Report File (PDF or Image, max 1.8 MB)</label>
+          <input type="file" id="labReportFile" accept=".pdf,image/*">
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="labReportDoc">Or Document URL (Optional)</label>
+          <input type="url" id="labReportDoc" placeholder="https://...">
         </div>
 
         <div style="display:flex; gap:10px; margin-top:20px;">
@@ -1796,7 +1824,7 @@
   <!-- BOOK FARM SERVICE MODAL -->
   <div id="bookServiceModal" class="modal-overlay" style="display:none">
     <div class="modal-box" style="max-width:520px;">
-      <h3>Book Agricultural Service</h3>
+      <h3>Request Farm Service</h3>
       <form id="bookServiceForm" onsubmit="handleBookServiceSubmit(event)">
         <input type="hidden" id="bookingServiceId">
         
@@ -1805,29 +1833,29 @@
           <span id="bookingProviderName" style="font-size:12px; color:var(--ink-soft);">Provider</span>
         </div>
 
-        <div class="input-group">
-          <label class="field-label" for="bookingDate">Preferred Service Date *</label>
-          <input type="date" id="bookingDate" required>
-        </div>
-
         <div class="form-grid-2">
           <div class="input-group">
-            <label class="field-label" for="bookingFieldSize">Field Size (Acres) *</label>
-            <input type="number" id="bookingFieldSize" step="0.5" min="0.5" placeholder="e.g. 3.5" required>
+            <label class="field-label" for="bookingDate">Required Date *</label>
+            <input type="date" id="bookingDate" required>
           </div>
           <div class="input-group">
-            <label class="field-label" for="bookingCropType">Target Crop *</label>
-            <input type="text" id="bookingCropType" placeholder="e.g. Sugarcane, Wheat" required>
+            <label class="field-label" for="bookingQuantityNeeded">Quantity / Capacity Needed</label>
+            <input type="text" id="bookingQuantityNeeded" placeholder="e.g. 5 acres or 2 tons">
           </div>
         </div>
 
         <div class="input-group">
-          <label class="field-label" for="bookingNotes">Special Instructions / Requirements</label>
-          <textarea id="bookingNotes" rows="2" placeholder="e.g. Farm located near main canal, morning slot preferred..."></textarea>
+          <label class="field-label" for="bookingLocation">Farm / Pickup Location *</label>
+          <input type="text" id="bookingLocation" placeholder="e.g. Village, Taluka, District" required>
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="bookingNotes">Additional Message</label>
+          <textarea id="bookingNotes" rows="2" placeholder="Provide crop details or preferred timing..."></textarea>
         </div>
 
         <div style="display:flex; gap:10px; margin-top:20px;">
-          <button type="submit" class="btn-primary" style="flex:1;">Confirm Booking</button>
+          <button type="submit" class="btn-primary" style="flex:1;">Submit Request</button>
           <button type="button" class="btn-secondary" onclick="closeBookServiceModal()" style="flex:1;">Cancel</button>
         </div>
       </form>
@@ -1837,31 +1865,31 @@
   <!-- UPLOAD CERTIFICATE MODAL -->
   <div id="uploadCertModal" class="modal-overlay" style="display:none">
     <div class="modal-box" style="max-width:540px;">
-      <h3>Submit Agricultural / Organic Certificate</h3>
+      <h3>Upload Agricultural / Organic Certificate</h3>
       <p style="font-size:12px; color:var(--ink-soft); margin-bottom:16px;">
-        Submit credentials for admin review to earn the Verified Organic badge on your produce listings.
+        Uploaded documents remain in Pending status until reviewed and verified by an administrator.
       </p>
       <form id="uploadCertForm" onsubmit="handleUploadCertSubmit(event)">
         <div class="input-group">
-          <label class="field-label" for="certType">Certificate Standard *</label>
+          <label class="field-label" for="certType">Certificate Type *</label>
           <select id="certType" required>
             <option value="NPOP Organic India">NPOP Organic India (APEDA Accredited)</option>
             <option value="Jaivik Bharat">Jaivik Bharat (FSSAI Organic)</option>
-            <option value="PGS-India Organic">PGS-India Participatory Guarantee Scheme</option>
-            <option value="Good Agricultural Practices (GAP)">IndGAP / GlobalG.A.P.</option>
-            <option value="ISO 22000 Food Safety">ISO 22000 Food Safety</option>
-            <option value="Spices Board Organic">Spices Board Certificate</option>
+            <option value="PGS-India Organic">PGS-India Organic</option>
+            <option value="Good Agricultural Practices (GAP)">IndGAP / GlobalG.A.P. Quality</option>
+            <option value="Soil Health Card / Lab Certificate">Soil Laboratory Certificate</option>
+            <option value="Other Agricultural Certificate">Other Agricultural Certificate</option>
           </select>
         </div>
 
         <div class="form-grid-2">
           <div class="input-group">
-            <label class="field-label" for="certAuthority">Issuing Authority / Agency *</label>
-            <input type="text" id="certAuthority" placeholder="e.g. Aditi Organic Certifications / APEDA" required>
+            <label class="field-label" for="certAuthority">Issuing Organization *</label>
+            <input type="text" id="certAuthority" placeholder="e.g. APEDA / State Organic Agency" required>
           </div>
           <div class="input-group">
-            <label class="field-label" for="certNumber">Certificate / License Number *</label>
-            <input type="text" id="certNumber" placeholder="e.g. ORG-2024-MH-883" required>
+            <label class="field-label" for="certNumber">Certificate Number (Optional)</label>
+            <input type="text" id="certNumber" placeholder="e.g. ORG-2026-MH-883">
           </div>
         </div>
 
@@ -1871,18 +1899,23 @@
             <input type="date" id="certIssueDate" required>
           </div>
           <div class="input-group">
-            <label class="field-label" for="certExpiryDate">Expiry Date</label>
+            <label class="field-label" for="certExpiryDate">Expiry Date (Optional)</label>
             <input type="date" id="certExpiryDate">
           </div>
         </div>
 
         <div class="input-group">
-          <label class="field-label" for="certDocUrl">Verification Document Link (Google Drive / Cloud PDF) *</label>
-          <input type="url" id="certDocUrl" placeholder="https://..." required>
+          <label class="field-label" for="certDocFile">Upload Certificate File (PDF or Image, max 1.8 MB)</label>
+          <input type="file" id="certDocFile" accept=".pdf,image/*">
+        </div>
+
+        <div class="input-group">
+          <label class="field-label" for="certDocUrl">Or Verification Document URL (Optional)</label>
+          <input type="url" id="certDocUrl" placeholder="https://...">
         </div>
 
         <div style="display:flex; gap:10px; margin-top:20px;">
-          <button type="submit" class="btn-primary" style="flex:1;">Submit for Verification</button>
+          <button type="submit" class="btn-primary" style="flex:1;">Submit Certificate</button>
           <button type="button" class="btn-secondary" onclick="closeUploadCertModal()" style="flex:1;">Cancel</button>
         </div>
       </form>

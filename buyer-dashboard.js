@@ -97,6 +97,8 @@ window.showBuyerSection = function(viewId, title, navId) {
     loadBuyerMandiPrices();
   } else if (viewId === 'nearbyFarmersView') {
     loadNearbyFarmers();
+  } else if (viewId === 'buyerInvoicesView') {
+    loadBuyerInvoices();
   }
 };
 
@@ -396,6 +398,10 @@ function renderCrops(crops) {
       ? `<span class="badge-verified">✓ Verified</span>`
       : '';
 
+    const organicBadge = crop.has_verified_organic_cert
+      ? `<span class="badge-verified" style="background:#ECFDF5; color:#143D2B; border:1px solid #A7F3D0;">🌿 Verified Organic Certificate</span>`
+      : '';
+
     // Feature 1B: Real SQL Aggregated Fair Price Indicator Badge
     const priceBadgeHtml = window.FD_FairPrice ? FD_FairPrice.getBuyerBadgeHtml(crop) : '';
 
@@ -418,6 +424,7 @@ function renderCrops(crops) {
         </div>
 
         <div class="crop-badge-row" style="margin-bottom:6px; display:flex; gap:6px; flex-wrap:wrap;">
+          ${organicBadge}
           ${priceBadgeHtml}
           ${bulkBadge}
           ${distanceBadge}
@@ -670,19 +677,113 @@ window.trackOrderLive = function(orderId) {
 };
 
 window.viewOrderInvoice = async function(orderId) {
-  showToast('Fetching invoice...', 'info');
+  showToast('Preparing PDF invoice...', 'info');
   try {
     const res = await fetch(`${API_URL}/invoices/order/${orderId}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     const data = await res.json();
     if (res.ok && data.invoice) {
-      window.open(`${API_URL}/invoices/${data.invoice.id}/print`, '_blank');
+      await downloadAuthenticatedFile(
+        `${API_URL}/invoices/${data.invoice.id}/pdf`,
+        `${data.invoice.invoice_number || 'invoice-' + data.invoice.id}.pdf`,
+        token
+      );
     } else {
-      showToast('Invoice is generating. Please check again in a moment.', 'info');
+      showToast(data.error || 'Invoice is available once the order is confirmed.', 'info');
     }
   } catch (err) {
-    showToast('Could not load invoice', 'error');
+    showToast('Could not download invoice', 'error');
+  }
+};
+
+window.loadBuyerInvoices = async function() {
+  const container = document.getElementById('buyerInvoicesList');
+  if (!container) return;
+  container.innerHTML = '<div class="notif-empty">Loading your invoices...</div>';
+
+  try {
+    const res = await fetch(`${API_URL}/invoices/buyer/${user.id}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const data = await res.json();
+    const invoices = Array.isArray(data) ? data : (data.invoices || []);
+
+    if (!res.ok) {
+      container.innerHTML = `<div class="notif-empty" style="color:#DC2626;">${escapeHtml(data.error || 'Failed to load invoices')}</div>`;
+      return;
+    }
+
+    if (invoices.length === 0) {
+      container.innerHTML = '<div class="notif-empty">No invoices yet. Invoices are automatically generated when your orders are confirmed or delivered.</div>';
+      return;
+    }
+
+    container.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Invoice #</th>
+            <th>Order Date</th>
+            <th>Product &amp; Qty</th>
+            <th>Unit Price</th>
+            <th>Charges &amp; Fees</th>
+            <th>Total</th>
+            <th>Seller</th>
+            <th>Payment Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${invoices.map(inv => {
+            const payStatus = (inv.payment_status || 'pending').toLowerCase();
+            const payBadgeColor = payStatus === 'completed'
+              ? 'background:#DEF7EC; color:#03543F;'
+              : (payStatus === 'cancelled' || payStatus === 'refunded')
+                ? 'background:#FEE2E2; color:#991B1B;'
+                : 'background:#FEF3C7; color:#92400E;';
+            const feeTotal = Number(inv.delivery_charges || 0) + Number(inv.platform_fee || 0);
+            const sellerLoc = [inv.farmer_district, inv.farmer_location].filter(Boolean).join(', ');
+            return `
+              <tr>
+                <td><strong>${escapeHtml(inv.invoice_number)}</strong><br><small style="color:var(--ink-muted);">Order #${inv.order_id}</small></td>
+                <td>${formatDate(inv.order_date || inv.invoice_date)}</td>
+                <td>${escapeHtml(inv.crop_name || 'Agricultural Produce')}<br><small style="color:var(--ink-muted);">${inv.quantity || '-'} kg</small></td>
+                <td>₹${Number(inv.unit_price || 0).toFixed(2)}/kg</td>
+                <td>Delivery: ₹${Number(inv.delivery_charges || 0).toFixed(2)}<br><small style="color:var(--ink-muted);">Fee: ₹${Number(inv.platform_fee || 0).toFixed(2)} (Total ₹${feeTotal.toFixed(2)})</small></td>
+                <td><strong style="color:#143D2B;">₹${Number(inv.total_amount || 0).toFixed(2)}</strong></td>
+                <td>${escapeHtml(inv.farmer_name || 'Farmer')}${sellerLoc ? `<br><small style="color:var(--ink-muted);">${escapeHtml(sellerLoc)}</small>` : ''}</td>
+                <td><span style="padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; ${payBadgeColor}">${escapeHtml(payStatus)}</span></td>
+                <td>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="btn-primary btn-small" onclick="downloadBuyerInvoicePdf(${inv.id}, '${escapeHtml(inv.invoice_number)}')">⬇ PDF</button>
+                    <button class="btn-secondary btn-small" onclick="openBuyerInvoiceView(${inv.id})">View</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    container.innerHTML = '<div class="notif-empty" style="color:#DC2626;">Network error loading invoices.</div>';
+  }
+};
+
+window.downloadBuyerInvoicePdf = async function(invoiceId, invoiceNumber) {
+  try {
+    await downloadAuthenticatedFile(`${API_URL}/invoices/${invoiceId}/pdf`, `${invoiceNumber || 'invoice-' + invoiceId}.pdf`, token);
+  } catch (err) {
+    showToast(err.message || 'Could not download invoice PDF', 'error');
+  }
+};
+
+window.openBuyerInvoiceView = async function(invoiceId) {
+  try {
+    await openAuthenticatedHtml(`${API_URL}/invoices/${invoiceId}/print`, token);
+  } catch (err) {
+    showToast(err.message || 'Could not open invoice preview', 'error');
   }
 };
 
@@ -2079,6 +2180,25 @@ window.openFarmerProfileModal = async function(farmerId) {
     ordersEl.textContent = `${f.completed_orders || 0} Delivered`;
     expEl.textContent = `${f.experience_years || 5}+ Yrs Exp`;
     bioEl.textContent = f.farming_bio || 'Dedicated local agricultural grower committed to high quality produce.';
+
+    const organicEl = document.getElementById('modalFarmerOrganicBadge');
+    if (organicEl) {
+      const orgLabel = f.organic_status || 'Not Certified';
+      organicEl.textContent = orgLabel === 'Verified Organic Certificate' ? '🌿 Verified Organic Certificate' : orgLabel;
+      if (orgLabel === 'Verified Organic Certificate') {
+        organicEl.style.background = '#DEF7EC';
+        organicEl.style.color = '#03543F';
+      } else if (orgLabel === 'Organic Certificate Pending') {
+        organicEl.style.background = '#FEF3C7';
+        organicEl.style.color = '#92400E';
+      } else if (orgLabel === 'Certificate Expired') {
+        organicEl.style.background = '#FEE2E2';
+        organicEl.style.color = '#991B1B';
+      } else {
+        organicEl.style.background = '#F3F4F6';
+        organicEl.style.color = '#6B7280';
+      }
+    }
 
     if (data.reviews && data.reviews.length > 0) {
       reviewsList.innerHTML = data.reviews.map(r => `

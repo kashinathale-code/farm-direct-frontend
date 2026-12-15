@@ -589,3 +589,93 @@ if (document.readyState === 'loading') {
 } else {
   initPublicNav();
 }
+
+// ============================================================================
+// AUTHENTICATED FILE UPLOAD / DOWNLOAD & PRINT HELPERS
+// ============================================================================
+window.readDocumentFileAsDataUrl = function(file, maxBytes = 1.8 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve(null);
+    const allowed = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      return reject(new Error('Please select a PDF, PNG, JPG, or WEBP file.'));
+    }
+    if (file.size > maxBytes) {
+      return reject(new Error('File size must be under 1.8 MB.'));
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      dataUrl: reader.result,
+      name: file.name,
+      mime: file.type
+    });
+    reader.onerror = () => reject(new Error('Failed to read selected file.'));
+    reader.readAsDataURL(file);
+  });
+};
+
+window.downloadAuthenticatedFile = async function(url, fallbackFilename, authToken) {
+  const tk = authToken || localStorage.getItem('token');
+  try {
+    const res = await fetch(url, {
+      headers: tk ? { 'Authorization': `Bearer ${tk}` } : {}
+    });
+    if (!res.ok) {
+      let msg = 'Download failed';
+      try {
+        const errData = await res.json();
+        msg = errData.error || msg;
+      } catch (_) {}
+      if (typeof showToast === 'function') showToast(msg, 'error');
+      else alert(msg);
+      return;
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const json = await res.json();
+      if (json.external_url) {
+        window.open(json.external_url, '_blank', 'noopener');
+        return;
+      }
+    }
+
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^";]+)"?/i);
+    const filename = (match && match[1]) ? match[1] : (fallbackFilename || 'download.pdf');
+
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+  } catch (err) {
+    console.error('Download error:', err);
+    if (typeof showToast === 'function') showToast('Could not download file', 'error');
+  }
+};
+
+window.openAuthenticatedHtml = async function(url, authToken) {
+  const tk = authToken || localStorage.getItem('token');
+  try {
+    const res = await fetch(url, {
+      headers: tk ? { 'Authorization': `Bearer ${tk}` } : {}
+    });
+    if (!res.ok) {
+      if (typeof showToast === 'function') showToast('Unable to open printable view', 'error');
+      return;
+    }
+    const html = await res.text();
+    const blob = new Blob([html], { type: 'text/html' });
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, '_blank');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (err) {
+    console.error('Open HTML error:', err);
+    if (typeof showToast === 'function') showToast('Could not open invoice preview', 'error');
+  }
+};

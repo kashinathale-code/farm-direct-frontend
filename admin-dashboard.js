@@ -88,6 +88,12 @@
       loadAdminFleet();
     } else if (viewId === 'adminCertificatesView') {
       loadAdminCertificates();
+    } else if (viewId === 'adminInvoicesView') {
+      loadAdminInvoices();
+    } else if (viewId === 'adminSoilReportsView') {
+      loadAdminSoilReports();
+    } else if (viewId === 'adminFarmServicesView') {
+      loadAdminFarmServices();
     } else if (viewId === 'adminComplaintsView') {
       loadAdminComplaints();
     } else if (viewId === 'adminAuditLogsView') {
@@ -582,61 +588,416 @@
   // ============================================================================
   // 7. CERTIFICATES REVIEW
   // ============================================================================
-  async function loadAdminCertificates() {
+  window.loadAdminCertificates = async function () {
     const tbody = document.querySelector('#adminCertsTable tbody');
     if (!tbody) return;
     tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">Loading certificates...</td></tr>';
 
     try {
-      const res = await adminFetch('/certificates/pending');
+      const res = await adminFetch('/certificates/pending?status=all');
       const data = await res.json();
       const certs = data.certificates || [];
 
       if (certs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">No pending certificate submissions at this time.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px;">No certificate submissions at this time.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = certs.map(c => `
-        <tr>
-          <td>#${c.id}</td>
-          <td>${escapeHtml(c.farmer_name || 'Farmer #' + c.farmer_id)}</td>
-          <td><strong>${escapeHtml(c.certificate_type)}</strong></td>
-          <td>${escapeHtml(c.issuing_authority || '—')}</td>
-          <td><code>${escapeHtml(c.certificate_number)}</code></td>
-          <td>${c.expiry_date ? new Date(c.expiry_date).toLocaleDateString('en-IN') : 'No Expiry'}</td>
-          <td>
-            ${c.document_url ? `<a href="${escapeHtml(c.document_url)}" target="_blank" class="nav-link">View Doc ↗</a>` : 'No doc'}
-          </td>
-          <td><span class="status-badge status-pending">${escapeHtml(c.verification_status)}</span></td>
-          <td>
-            <div style="display:flex; gap:6px;">
-              <button class="btn-primary btn-small" onclick="reviewCertificate(${c.id}, 'approved')">Approve</button>
-              <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="reviewCertificate(${c.id}, 'rejected')">Reject</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = certs.map(c => {
+        const st = (c.verification_status || 'pending').toLowerCase();
+        const badgeCls = st === 'verified' ? 'status-active' : (st === 'rejected' || st === 'expired' ? 'status-rejected' : 'status-pending');
+        const docBtn = c.has_document
+          ? `<button class="btn-secondary btn-small" onclick="downloadAdminCertDoc(${c.id}, '${escapeHtml(c.document_name || 'certificate-' + c.id + '.pdf')}')">⬇ View File</button>`
+          : (c.external_url
+            ? `<a href="${escapeHtml(c.external_url)}" target="_blank" class="nav-link">View Doc ↗</a>`
+            : 'No file');
+        return `
+          <tr>
+            <td>#${c.id}</td>
+            <td>${escapeHtml(c.farmer_name || 'Farmer #' + c.farmer_id)}</td>
+            <td><strong>${escapeHtml(c.certificate_type)}</strong></td>
+            <td>${escapeHtml(c.issuing_authority || '—')}</td>
+            <td><code>${escapeHtml(c.certificate_number || '—')}</code></td>
+            <td>${c.expiry_date ? new Date(c.expiry_date).toLocaleDateString('en-IN') : 'No Expiry'}</td>
+            <td>${docBtn}</td>
+            <td>
+              <span class="status-badge ${badgeCls}">${escapeHtml(st)}</span>
+              ${c.rejection_reason ? `<br><small style="color:#DC2626;">${escapeHtml(c.rejection_reason)}</small>` : ''}
+              ${c.additional_info_request ? `<br><small style="color:#B45309;">Info: ${escapeHtml(c.additional_info_request)}</small>` : ''}
+            </td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-primary btn-small" onclick="reviewCertificate(${c.id}, 'verified')">Verify</button>
+                <button class="btn-secondary btn-small" onclick="reviewCertificate(${c.id}, 'under_review')">Request Info</button>
+                <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="reviewCertificate(${c.id}, 'rejected')">Reject</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
     } catch (err) {
       tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#DC2626; padding:20px;">Failed to load certificates.</td></tr>';
     }
-  }
+  };
+  const loadAdminCertificates = window.loadAdminCertificates;
+
+  window.downloadAdminCertDoc = async function (certId, filename) {
+    try {
+      await downloadAuthenticatedFile(`${BASE_URL}/certificates/${certId}/download`, filename, token);
+    } catch (err) {
+      showToast(err.message || 'Could not download certificate document', 'error');
+    }
+  };
 
   window.reviewCertificate = async function (certId, status) {
-    const notes = prompt(`Provide administrative notes for ${status}:`, status === 'approved' ? 'Verified with issuing authority registry' : 'Unverifiable document');
-    if (!notes) return;
+    let payload = { status };
+    if (status === 'rejected') {
+      const reason = prompt('Provide formal rejection reason (required):', 'Document illegible or could not be verified');
+      if (!reason || !reason.trim()) return;
+      payload.rejection_reason = reason.trim();
+    } else if (status === 'under_review') {
+      const infoReq = prompt('What additional information should the farmer provide?', 'Please upload a clearer scan or registration proof');
+      if (!infoReq || !infoReq.trim()) return;
+      payload.additional_info_request = infoReq.trim();
+    } else {
+      const notes = prompt('Verification notes (optional):', 'Verified against issuing authority records');
+      if (notes === null) return;
+      payload.verification_notes = notes;
+    }
 
     try {
       const res = await adminFetch(`/certificates/${certId}/review`, {
         method: 'PUT',
-        body: JSON.stringify({ status, verification_notes: notes })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (res.ok) {
-        showToast(`Certificate ${status} successfully!`, 'success');
+        showToast(`Certificate updated to ${status}!`, 'success');
         loadAdminCertificates();
       } else {
         showToast(data.error || 'Failed to review certificate', 'error');
+      }
+    } catch (err) {
+      showToast('Connection failed', 'error');
+    }
+  };
+
+  // ============================================================================
+  // 7B. PLATFORM INVOICES & BILLING
+  // ============================================================================
+  window.loadAdminInvoices = async function () {
+    const tbody = document.querySelector('#adminInvoicesTable tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Loading platform invoices...</td></tr>';
+
+    try {
+      const q = document.getElementById('adminInvSearch')?.value?.trim() || '';
+      const payment_status = document.getElementById('adminInvStatus')?.value || '';
+      const start_date = document.getElementById('adminInvStart')?.value || '';
+      const end_date = document.getElementById('adminInvEnd')?.value || '';
+
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (payment_status) params.set('payment_status', payment_status);
+      if (start_date) params.set('start_date', start_date);
+      if (end_date) params.set('end_date', end_date);
+
+      const res = await adminFetch(`/invoices/admin/all?${params.toString()}`);
+      const data = await res.json();
+      const invoices = data.invoices || [];
+
+      if (invoices.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No invoices match your filter criteria.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = invoices.map(inv => {
+        const payStatus = (inv.payment_status || 'pending').toLowerCase();
+        const cls = payStatus === 'completed' ? 'status-active' : (payStatus === 'cancelled' || payStatus === 'refunded' ? 'status-rejected' : 'status-pending');
+        return `
+          <tr>
+            <td><strong>${escapeHtml(inv.invoice_number)}</strong></td>
+            <td>Order #${inv.order_id}<br><small style="color:var(--ink-muted);">${new Date(inv.invoice_date).toLocaleDateString('en-IN')}</small></td>
+            <td>${escapeHtml(inv.buyer_name || 'Buyer #' + inv.buyer_id)}</td>
+            <td>${escapeHtml(inv.farmer_name || 'Farmer #' + inv.farmer_id)}</td>
+            <td>${escapeHtml(inv.crop_name || 'Produce')}<br><small style="color:var(--ink-muted);">${inv.quantity || '-'} kg</small></td>
+            <td><strong>₹${Number(inv.total_amount || 0).toFixed(2)}</strong><br><small style="color:var(--ink-muted);">Fee ₹${Number(inv.platform_fee || 0).toFixed(2)}</small></td>
+            <td><span class="status-badge ${cls}">${escapeHtml(payStatus)}</span></td>
+            <td>
+              <div style="display:flex; gap:6px;">
+                <button class="btn-primary btn-small" onclick="downloadAdminInvoicePdf(${inv.id}, '${escapeHtml(inv.invoice_number)}')">⬇ PDF</button>
+                <button class="btn-secondary btn-small" onclick="viewAdminInvoiceHtml(${inv.id})">Inspect</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load invoices.</td></tr>';
+    }
+  };
+
+  window.downloadAdminInvoicePdf = async function (invoiceId, invoiceNumber) {
+    try {
+      await downloadAuthenticatedFile(`${BASE_URL}/invoices/${invoiceId}/pdf`, `${invoiceNumber || 'invoice-' + invoiceId}.pdf`, token);
+    } catch (err) {
+      showToast(err.message || 'Could not download PDF', 'error');
+    }
+  };
+
+  window.viewAdminInvoiceHtml = async function (invoiceId) {
+    try {
+      await openAuthenticatedHtml(`${BASE_URL}/invoices/${invoiceId}/print`, token);
+    } catch (err) {
+      showToast(err.message || 'Could not inspect invoice', 'error');
+    }
+  };
+
+  // ============================================================================
+  // 7C. SOIL LAB REPORTS VERIFICATION
+  // ============================================================================
+  window.loadAdminSoilReports = async function () {
+    const tbody = document.querySelector('#adminSoilReportsTable tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Loading soil test reports...</td></tr>';
+
+    try {
+      const status = document.getElementById('adminSoilStatusFilter')?.value || '';
+      const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+      const res = await adminFetch(`/soil-health/lab-reports/pending${qs}`);
+      const data = await res.json();
+      const reports = data.reports || [];
+
+      if (reports.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No soil test reports found for this filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = reports.map(r => {
+        const vals = [
+          r.ph != null ? `pH: ${r.ph}` : null,
+          r.nitrogen != null ? `N: ${r.nitrogen}` : null,
+          r.phosphorus != null ? `P: ${r.phosphorus}` : null,
+          r.potassium != null ? `K: ${r.potassium}` : null,
+          r.organic_carbon != null ? `OC: ${r.organic_carbon}%` : null,
+          r.electrical_conductivity != null ? `EC: ${r.electrical_conductivity}` : null,
+          r.soil_texture ? `Texture: ${r.soil_texture}` : null
+        ].filter(Boolean).join(' · ') || 'Document-only submission';
+
+        const st = (r.status || 'uploaded').toLowerCase();
+        const badgeCls = st === 'verified' ? 'status-active' : (st === 'rejected' ? 'status-rejected' : 'status-pending');
+        const docBtn = r.has_document
+          ? `<button class="btn-secondary btn-small" onclick="downloadAdminSoilDoc(${r.id}, '${escapeHtml(r.document_name || 'soil-report-' + r.id + '.pdf')}')">⬇ Download</button>`
+          : (r.external_url ? `<a href="${escapeHtml(r.external_url)}" target="_blank" class="nav-link">Open Link ↗</a>` : 'No file');
+
+        return `
+          <tr>
+            <td>#${r.id}</td>
+            <td>${escapeHtml(r.farmer_name || 'Farmer #' + r.farmer_id)}</td>
+            <td><strong>${escapeHtml(r.lab_name || 'Lab')}</strong><br><small style="color:var(--ink-muted);">${escapeHtml(r.farm_location || 'Farm')}</small></td>
+            <td>Sample: ${r.sample_date ? new Date(r.sample_date).toLocaleDateString('en-IN') : '—'}<br><small>Report: ${r.testing_date ? new Date(r.testing_date).toLocaleDateString('en-IN') : '—'}</small></td>
+            <td style="max-width:220px; font-size:12px;">${escapeHtml(vals)}</td>
+            <td>${docBtn}</td>
+            <td><span class="status-badge ${badgeCls}">${escapeHtml(st)}</span></td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-primary btn-small" onclick="reviewAdminSoilReport(${r.id}, 'verified')">Verify</button>
+                <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="reviewAdminSoilReport(${r.id}, 'rejected')">Reject</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load soil reports.</td></tr>';
+    }
+  };
+
+  window.downloadAdminSoilDoc = async function (reportId, filename) {
+    try {
+      await downloadAuthenticatedFile(`${BASE_URL}/soil-health/lab-reports/${reportId}/download`, filename, token);
+    } catch (err) {
+      showToast(err.message || 'Could not download soil report', 'error');
+    }
+  };
+
+  window.reviewAdminSoilReport = async function (reportId, status) {
+    const admin_notes = prompt(`Provide review notes for ${status}:`, status === 'verified' ? 'Verified soil laboratory metrics' : 'Report unreadable or incomplete');
+    if (admin_notes === null) return;
+    if (status === 'rejected' && !admin_notes.trim()) {
+      showToast('Please enter a reason when rejecting a soil report.', 'error');
+      return;
+    }
+
+    try {
+      const res = await adminFetch(`/soil-health/lab-reports/${reportId}/verify`, {
+        method: 'PUT',
+        body: JSON.stringify({ status, admin_notes })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(`Soil report marked as ${status}.`, 'success');
+        loadAdminSoilReports();
+      } else {
+        showToast(data.error || 'Failed to update soil report', 'error');
+      }
+    } catch (err) {
+      showToast('Connection failed', 'error');
+    }
+  };
+
+  // ============================================================================
+  // 7D. FARM SERVICES & BOOKING REQUESTS MANAGEMENT
+  // ============================================================================
+  window.loadAdminFarmServices = async function () {
+    const svcBody = document.querySelector('#adminServicesListTable tbody');
+    const bkBody = document.querySelector('#adminServiceBookingsTable tbody');
+    if (svcBody) svcBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Loading services...</td></tr>';
+    if (bkBody) bkBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Loading booking requests...</td></tr>';
+
+    try {
+      const [svcRes, bkRes] = await Promise.all([
+        adminFetch('/farm-services/admin/all'),
+        adminFetch('/farm-services/bookings/all')
+      ]);
+      const svcData = await svcRes.json();
+      const bkData = await bkRes.json();
+
+      const services = svcData.services || [];
+      const bookings = bkData.bookings || [];
+
+      if (svcBody) {
+        if (services.length === 0) {
+          svcBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No service listings registered yet. Add authentic providers using the form above.</td></tr>';
+        } else {
+          svcBody.innerHTML = services.map(s => `
+            <tr>
+              <td>#${s.id}</td>
+              <td><strong>${escapeHtml(s.provider_name)}</strong><br><small style="color:var(--ink-muted);">${escapeHtml(s.contact_phone || 'No phone')}</small></td>
+              <td><span class="status-badge status-pending">${escapeHtml(s.service_group === 'cold_chain' ? 'Cold-Chain' : 'Equipment')}</span><br><small>${escapeHtml(s.category || s.service_type || '')}</small></td>
+              <td><strong>${escapeHtml(s.title || s.service_title)}</strong></td>
+              <td>${escapeHtml(s.location || s.district || '—')}${s.capacity ? `<br><small>Cap: ${escapeHtml(s.capacity)}</small>` : ''}</td>
+              <td>${Number(s.price || 0) > 0 ? `₹${Number(s.price).toFixed(0)} / ${escapeHtml(s.pricing_unit || 'unit')}` : 'On Quote'}</td>
+              <td><span class="status-badge ${s.is_active && s.provider_active ? 'status-active' : 'status-rejected'}">${s.is_active && s.provider_active ? 'Active' : 'Inactive'}</span></td>
+              <td>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button class="btn-secondary btn-small" onclick="toggleAdminServiceAvailability(${s.id}, ${s.is_active ? 'false' : 'true'})">${s.is_active ? 'Pause' : 'Activate'}</button>
+                  <button class="btn-secondary btn-small" onclick="toggleAdminProviderActive(${s.provider_id}, ${s.provider_active ? 'false' : 'true'})">${s.provider_active ? 'Disable Provider' : 'Enable Provider'}</button>
+                </div>
+              </td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      if (bkBody) {
+        if (bookings.length === 0) {
+          bkBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No farmer service booking requests yet.</td></tr>';
+        } else {
+          const allowed = ['submitted', 'under_review', 'accepted', 'rejected', 'completed'];
+          bkBody.innerHTML = bookings.map(b => `
+            <tr>
+              <td>#${b.id}</td>
+              <td>${escapeHtml(b.farmer_name || 'Farmer #' + b.farmer_id)}<br><small>${escapeHtml(b.farmer_email || '')}</small></td>
+              <td><strong>${escapeHtml(b.service_title || 'Service #' + b.service_id)}</strong><br><small>${escapeHtml(b.provider_name || '')}</small></td>
+              <td>${b.booking_date ? new Date(b.booking_date).toLocaleDateString('en-IN') : '—'}</td>
+              <td>${escapeHtml(b.farm_location || '—')}${b.quantity_needed ? `<br><small>Qty/Cap: ${escapeHtml(b.quantity_needed)}</small>` : ''}</td>
+              <td style="max-width:200px; font-size:12px;">${escapeHtml(b.notes || '—')}</td>
+              <td><span class="status-badge status-pending">${escapeHtml(b.status)}</span></td>
+              <td>
+                <select class="fd-select" style="padding:5px 8px; font-size:12px;" onchange="updateAdminBookingStatus(${b.id}, this.value)">
+                  ${allowed.map(st => `<option value="${st}" ${st === b.status ? 'selected' : ''}>${st.replace('_', ' ')}</option>`).join('')}
+                </select>
+              </td>
+            </tr>
+          `).join('');
+        }
+      }
+    } catch (err) {
+      if (svcBody) svcBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load farm services.</td></tr>';
+    }
+  };
+
+  window.handleAdminAddFarmService = async function (e) {
+    e.preventDefault();
+    const payload = {
+      provider_name: document.getElementById('admSvcProviderName').value.trim(),
+      service_group: document.getElementById('admSvcGroup').value,
+      category: document.getElementById('admSvcCategory').value.trim(),
+      service_title: document.getElementById('admSvcTitle').value.trim(),
+      district: document.getElementById('admSvcDistrict').value.trim(),
+      location: document.getElementById('admSvcLocation').value.trim(),
+      contact_phone: document.getElementById('admSvcPhone').value.trim(),
+      price: parseFloat(document.getElementById('admSvcPrice').value) || 0,
+      pricing_unit: document.getElementById('admSvcUnit').value.trim() || 'per_day',
+      capacity: document.getElementById('admSvcCapacity').value.trim() || null,
+      description: document.getElementById('admSvcDesc').value.trim(),
+      is_verified: true
+    };
+    try {
+      const res = await adminFetch('/farm-services/admin/providers', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast('Farm service added successfully!', 'success');
+        document.getElementById('adminAddServiceForm').reset();
+        loadAdminFarmServices();
+      } else {
+        showToast(data.error || 'Could not add farm service', 'error');
+      }
+    } catch (err) {
+      showToast('Network error adding service', 'error');
+    }
+  };
+
+  window.toggleAdminServiceAvailability = async function (serviceId, nextAvail) {
+    try {
+      const res = await adminFetch(`/farm-services/admin/services/${serviceId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_active: nextAvail })
+      });
+      if (res.ok) {
+        showToast('Service availability updated', 'success');
+        loadAdminFarmServices();
+      } else {
+        showToast('Failed to update service', 'error');
+      }
+    } catch (err) {
+      showToast('Connection failed', 'error');
+    }
+  };
+
+  window.toggleAdminProviderActive = async function (providerId, nextActive) {
+    try {
+      const res = await adminFetch(`/farm-services/admin/providers/${providerId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_active: nextActive })
+      });
+      if (res.ok) {
+        showToast('Provider status updated', 'success');
+        loadAdminFarmServices();
+      } else {
+        showToast('Failed to update provider', 'error');
+      }
+    } catch (err) {
+      showToast('Connection failed', 'error');
+    }
+  };
+
+  window.updateAdminBookingStatus = async function (bookingId, status) {
+    try {
+      const res = await adminFetch(`/farm-services/bookings/${bookingId}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast(`Booking #${bookingId} marked ${status}.`, 'success');
+        loadAdminFarmServices();
+      } else {
+        showToast(data.error || 'Failed to update booking status', 'error');
       }
     } catch (err) {
       showToast('Connection failed', 'error');

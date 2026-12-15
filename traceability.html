@@ -129,9 +129,13 @@
 
     <div id="traceabilityCard" class="trace-certificate-card" style="display:none;">
       <div class="trace-cert-header">
-        <span class="trace-cert-badge" data-i18n="trace.verified_badge">🛡️ VERIFIED DIGITAL HARVEST ORIGIN</span>
+        <span class="trace-cert-badge" data-i18n="trace.verified_badge">🌱 CROP JOURNEY &amp; ORIGIN RECORD</span>
         <h1 id="traceCropName">Crop Name</h1>
-        <span id="traceCategory" class="category-badge" style="font-size:12px; padding:4px 12px;">Category</span>
+        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <span id="traceCategory" class="category-badge" style="font-size:12px; padding:4px 12px;">Category</span>
+          <span id="traceOrganicBadge" style="font-size:12px; padding:4px 12px; border-radius:999px; font-weight:700; background:#F3F4F6; color:#4B5563;">Not Certified</span>
+          <span id="traceDeliveryStatusBadge" style="display:none; font-size:12px; padding:4px 12px; border-radius:999px; font-weight:700; background:#EFF6FF; color:#1D4ED8;"></span>
+        </div>
       </div>
 
       <div id="traceImageWrap" style="margin-bottom: 24px; text-align:center;">
@@ -163,14 +167,19 @@
         </div>
       </div>
 
-      <!-- 5-Stage Supply Chain Milestone Timeline -->
+      <!-- Recorded Crop Journey Timeline -->
       <div class="trace-notes-box" style="margin-top:20px;">
         <h3 style="display:flex; align-items:center; gap:8px;">
-          <span>📦</span> Verified Supply Chain Milestones
+          <span>📦</span> Crop Journey — Recorded Milestones
         </h3>
         <div id="traceTimelineContainer" class="timeline-stepper" style="margin-top:16px;">
-          <!-- Dynamically populated from data.events -->
+          <!-- Dynamically populated strictly from recorded events -->
         </div>
+      </div>
+
+      <div id="traceQualityBox" class="trace-notes-box" style="display:none; margin-top:16px;">
+        <h3 style="display:flex; align-items:center; gap:8px;"><span>🔍</span> Recorded Quality Inspection</h3>
+        <p id="traceQualityContent" style="margin:0; font-size:13.5px;"></p>
       </div>
 
       <div class="trace-notes-box">
@@ -180,11 +189,11 @@
 
       <div style="border-top: 1px solid var(--border); padding-top: 18px; margin-top: 24px; font-size: 13px; color: var(--ink-soft);">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-          <div><strong data-i18n="trace.cert_id">Digital Certificate ID:</strong> <span id="traceCode" style="font-family: monospace; font-weight: 700; color:var(--primary);">FD-TRC-0000</span></div>
+          <div><strong data-i18n="trace.cert_id">Traceability ID:</strong> <span id="traceCode" style="font-family: monospace; font-weight: 700; color:var(--primary);">FD-TRC-0000</span></div>
           <div><strong data-i18n="trace.registered_on">Registered On:</strong> <span id="traceListedAt">-</span></div>
         </div>
-        <p style="margin-top: 14px; font-size: 12px; line-height: 1.5; color: var(--ink-muted); font-style: italic;" data-i18n="trace.disclaimer">
-          Disclaimer: Information displayed represents farmer-self-reported agricultural origin data directly registered on the Farm Direct marketplace upon harvest.
+        <p id="traceDisclaimerText" style="margin-top: 14px; font-size: 12px; line-height: 1.5; color: var(--ink-muted); font-style: italic;" data-i18n="trace.disclaimer">
+          Showing only verified platform records and farmer-recorded harvest entries. Private contact details and buyer identities are omitted for privacy.
         </p>
       </div>
 
@@ -292,8 +301,9 @@
 
         document.getElementById('traceCropName').textContent = data.crop_name;
         document.getElementById('traceCategory').textContent = data.category || 'Other';
-        document.getElementById('traceHarvestDate').textContent = formatDate(data.harvest_date);
-        document.getElementById('traceLocation').textContent = data.farmer_location || 'India';
+        document.getElementById('traceHarvestDate').textContent = data.harvest_date ? formatDate(data.harvest_date) : 'Not recorded';
+        const safeLoc = data.farmer ? ([data.farmer.location, data.farmer.district, data.farmer.state].filter(Boolean).join(', ') || 'India') : (data.farmer_location || 'India');
+        document.getElementById('traceLocation').textContent = safeLoc;
         
         const farmerNameEl = document.getElementById('traceFarmerName') || document.getElementById('traceFarmer');
         if (farmerNameEl) farmerNameEl.textContent = data.farmer ? data.farmer.name : (data.farmer_name || 'Verified Producer');
@@ -303,6 +313,28 @@
           badgeEl.style.display = 'inline-block';
         }
 
+        const organicEl = document.getElementById('traceOrganicBadge');
+        if (organicEl) {
+          const orgLabel = data.organic_status || 'Not Certified';
+          organicEl.textContent = orgLabel === 'Verified Organic Certificate' ? '🌿 Verified Organic Certificate' : orgLabel;
+          if (orgLabel === 'Verified Organic Certificate') {
+            organicEl.style.background = '#DEF7EC';
+            organicEl.style.color = '#03543F';
+          } else if (orgLabel === 'Organic Certificate Pending') {
+            organicEl.style.background = '#FEF3C7';
+            organicEl.style.color = '#92400E';
+          } else if (orgLabel === 'Certificate Expired') {
+            organicEl.style.background = '#FEE2E2';
+            organicEl.style.color = '#991B1B';
+          }
+        }
+
+        const delivEl = document.getElementById('traceDeliveryStatusBadge');
+        if (delivEl && data.delivery_completion_status) {
+          delivEl.style.display = 'inline-block';
+          delivEl.textContent = '🚚 ' + data.delivery_completion_status;
+        }
+
         const batchEl = document.getElementById('traceBatchId');
         if (batchEl) batchEl.textContent = data.batch_id || 'BATCH-' + data.traceability_code;
 
@@ -310,38 +342,53 @@
         document.getElementById('traceCode').textContent = data.traceability_code;
         document.getElementById('traceListedAt').textContent = formatDate(data.listed_at);
 
+        if (data.disclaimer) {
+          const discEl = document.getElementById('traceDisclaimerText');
+          if (discEl) discEl.textContent = data.disclaimer;
+        }
+
+        const qBox = document.getElementById('traceQualityBox');
+        const qContent = document.getElementById('traceQualityContent');
+        if (qBox && qContent && data.quality_inspection) {
+          const qi = data.quality_inspection;
+          qBox.style.display = 'block';
+          qContent.textContent = `Status: ${qi.inspection_status || 'Recorded'} · Grade: ${qi.estimated_grade || 'Standard'}${qi.ai_confidence != null ? ' · AI Confidence: ' + qi.ai_confidence + '%' : ''} · Recorded ${formatDate(qi.created_at)}`;
+        }
+
         if (data.image && data.image.startsWith('data:image/')) {
           const imgEl = document.getElementById('traceImage');
           imgEl.src = data.image;
           imgEl.style.display = 'block';
         }
 
-        // Render Milestones Stepper
+        // Render Recorded Crop Journey Strictly (never fabricate missing stages)
         const timelineEl = document.getElementById('traceTimelineContainer');
         if (timelineEl) {
-          const events = data.events && data.events.length > 0 ? data.events : [
-            { stage_name: 'Harvest & Field Packaging', location: data.farmer_location || 'Farm', description: 'Harvested fresh directly on farm.', event_date: data.harvest_date || data.listed_at, performed_by: data.farmer_name },
-            { stage_name: 'Direct Marketplace Listing', location: 'Farm Direct Network', description: 'Batch registered and published on marketplace.', event_date: data.listed_at, performed_by: 'Platform Quality Check' }
-          ];
+          const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          const events = Array.isArray(data.events) ? data.events : [];
 
-          timelineEl.innerHTML = events.map((ev, idx) => `
-            <div class="timeline-step done" style="display:flex; gap:16px; margin-bottom:16px; position:relative;">
-              <div style="display:flex; flex-direction:column; align-items:center;">
-                <div style="width:28px; height:28px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;">
-                  ✓
+          if (events.length === 0) {
+            timelineEl.innerHTML = '<div style="padding:12px; background:#F9FAFB; border-radius:8px; color:#6B7280; font-size:13px;">No supply chain milestones have been recorded for this batch yet.</div>';
+          } else {
+            timelineEl.innerHTML = events.map((ev, idx) => `
+              <div class="timeline-step done" style="display:flex; gap:16px; margin-bottom:16px; position:relative;">
+                <div style="display:flex; flex-direction:column; align-items:center;">
+                  <div style="width:28px; height:28px; border-radius:50%; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;">
+                    ✓
+                  </div>
+                  ${idx < events.length - 1 ? '<div style="width:2px; flex:1; background:var(--primary-subtle); margin-top:4px;"></div>' : ''}
                 </div>
-                ${idx < events.length - 1 ? '<div style="width:2px; flex:1; background:var(--primary-subtle); margin-top:4px;"></div>' : ''}
-              </div>
-              <div style="padding-bottom:12px;">
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <strong style="font-size:14px; color:var(--ink);">${ev.stage_name}</strong>
-                  <span style="font-size:11px; color:var(--ink-muted);">${formatDate(ev.event_date)}</span>
+                <div style="padding-bottom:12px;">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:14px; color:var(--ink);">${esc(ev.stage_name || ev.event_type)}</strong>
+                    <span style="font-size:11px; color:var(--ink-muted);">${ev.event_date ? formatDate(ev.event_date) : ''}</span>
+                  </div>
+                  <div style="font-size:12.5px; color:var(--ink-soft); margin-top:2px;">${esc(ev.description || '')}</div>
+                  <div style="font-size:11.5px; color:var(--secondary); font-weight:600; margin-top:2px;">📍 ${esc(ev.location || safeLoc)} · ${esc(ev.performed_by || 'Recorded Event')}</div>
                 </div>
-                <div style="font-size:12.5px; color:var(--ink-soft); margin-top:2px;">${ev.description}</div>
-                <div style="font-size:11.5px; color:var(--secondary); font-weight:600; margin-top:2px;">📍 ${ev.location || 'Local Farm'} · Signed by: ${ev.performed_by || 'Producer'}</div>
               </div>
-            </div>
-          `).join('');
+            `).join('');
+          }
         }
       } catch (err) {
         loadingEl.style.display = 'none';
