@@ -2285,6 +2285,9 @@ window.loadFarmerLabReports = async function() {
     tbody.innerHTML = reports.map(r => {
       const sDate = r.sample_date ? new Date(r.sample_date).toLocaleDateString('en-IN') : '—';
       const tDate = r.testing_date ? new Date(r.testing_date).toLocaleDateString('en-IN') : '—';
+      const uDate = r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : '—';
+      const reportTitle = r.document_name || r.report_number || `Soil Report #${r.id}`;
+      const isDemo = Boolean(r.is_demo) || String(r.report_number || '').toUpperCase().startsWith('DEMO-') || String(r.lab_name || '').toLowerCase().includes('fictional');
       const npk = (r.nitrogen != null || r.phosphorus != null || r.potassium != null)
         ? `${r.nitrogen ?? '—'} : ${r.phosphorus ?? '—'} : ${r.potassium ?? '—'}`
         : '—';
@@ -2295,12 +2298,15 @@ window.loadFarmerLabReports = async function() {
 
       const st = String(r.status || 'pending_review');
       const badgeCls = st === 'verified' ? 'status-delivered' : st === 'rejected' ? 'status-cancelled' : 'status-pending';
+      const stLabel = st === 'pending_review' ? 'Pending Review' : st.charAt(0).toUpperCase() + st.slice(1);
 
       return `
         <tr>
           <td>
-            <div style="font-size:12px;">Sample: ${sDate}</div>
-            <div style="font-size:12px; color:var(--ink-soft);">Report: ${tDate}</div>
+            <strong style="font-size:12.5px;">${escapeHtml(reportTitle)}</strong>
+            ${isDemo ? `<span style="margin-left:4px; font-size:10px; background:#FEF3C7; color:#92400E; padding:1px 6px; border-radius:999px; font-weight:700;">DEMO ONLY</span>` : ''}
+            <div style="font-size:11.5px;">Sample: ${sDate} · Report: ${tDate}</div>
+            <div style="font-size:11px; color:var(--ink-muted);">Uploaded: ${uDate}</div>
           </td>
           <td>
             <strong>${escapeHtml(r.lab_name)}</strong><br>
@@ -2312,14 +2318,19 @@ window.loadFarmerLabReports = async function() {
           <td style="font-size:12px;">${ocEc}</td>
           <td>${r.soil_texture ? escapeHtml(r.soil_texture) : '—'}</td>
           <td>
-            <span class="status-badge ${badgeCls}">${escapeHtml(st.replace(/_/g, ' '))}</span>
+            <span class="status-badge ${badgeCls}">${escapeHtml(stLabel)}</span>
             ${r.admin_notes ? `<div style="font-size:11px; color:var(--ink-soft); margin-top:4px;">${escapeHtml(r.admin_notes)}</div>` : ''}
           </td>
           <td>
             ${r.has_document ? `
-              <button type="button" class="btn-secondary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/soil-health/lab-reports/${r.id}/download', 'soil-report-${r.id}.pdf', '${token}')">
-                Download
-              </button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary btn-small" onclick="previewAuthenticatedFile('${API_BASE_URL}/soil-health/lab-reports/${r.id}/download', '${escapeHtml(reportTitle)}', '${token}')">
+                  Preview
+                </button>
+                <button type="button" class="btn-secondary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/soil-health/lab-reports/${r.id}/download', '${escapeHtml(r.document_name || 'soil-report-' + r.id + '.pdf')}', '${token}')">
+                  ⬇ PDF
+                </button>
+              </div>
             ` : '—'}
           </td>
         </tr>
@@ -2376,7 +2387,9 @@ window.handleUploadLabReport = async function(e) {
     document_data: docMeta ? docMeta.dataUrl : null,
     document_name: docMeta ? docMeta.name : null,
     document_mime: docMeta ? docMeta.mime : null,
-    document_url: document.getElementById('labReportDoc').value.trim() || null
+    document_url: document.getElementById('labReportDoc').value.trim() || null,
+    status: document.getElementById('labInitialStatus')?.value || 'pending_review',
+    is_demo: Boolean(document.getElementById('labIsDemo')?.checked)
   };
 
   try {
@@ -2404,16 +2417,21 @@ window.handleUploadLabReport = async function(e) {
 
 // Farm Services (Equipment & Cold-Chain)
 function renderServiceCardHtml(s) {
+  const isDemoOrUnverified = Boolean(s.provider_demo) || !s.provider_verified;
   const priceLabel = Number(s.price) > 0
     ? `₹${Number(s.price).toLocaleString('en-IN')} / ${escapeHtml(s.pricing_unit || 'unit')}`
-    : 'Quotation / On Request';
+    : (isDemoOrUnverified ? 'Quote required (Demo)' : 'Quotation / On Request');
   const loc = s.location || [s.district, s.state].filter(Boolean).join(', ') || 'Regional';
+  const trustBadge = isDemoOrUnverified
+    ? `<span style="display:inline-block; margin-bottom:6px; font-size:10.5px; background:#FEF3C7; color:#92400E; border:1px solid #FDE68A; padding:2px 8px; border-radius:999px; font-weight:700;">⚠️ DEMO ONLY — NOT A VERIFIED BUSINESS</span>`
+    : `<span style="display:inline-block; margin-bottom:6px; font-size:10.5px; background:#DEF7EC; color:#03543F; padding:2px 8px; border-radius:999px; font-weight:700;">✓ Verified Provider</span>`;
   return `
     <div class="crop-card" style="display:flex; flex-direction:column; justify-content:space-between;">
       <div>
+        ${trustBadge}
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
           <span class="category-badge">${escapeHtml(s.service_type || s.provider_category || 'Service')}</span>
-          <span style="font-weight:700; color:var(--primary); font-size:0.95rem;">${priceLabel}</span>
+          <span style="font-weight:700; color:var(--primary); font-size:0.9rem;">${priceLabel}</span>
         </div>
         <h4 style="margin:4px 0 6px 0;">${escapeHtml(s.title)}</h4>
         ${s.description ? `<p style="font-size:12.5px; color:var(--ink-soft); margin-bottom:8px;">${escapeHtml(s.description)}</p>` : ''}
@@ -2637,11 +2655,17 @@ window.loadFarmerCertificates = async function() {
 
     tbody.innerHTML = certs.map(c => {
       const st = String(c.verification_status || 'pending');
+      const isDemo = Boolean(c.is_demo) || String(c.certificate_number || '').toUpperCase().startsWith('DEMO-') || String(c.issuing_authority || '').toUpperCase().includes('DEMO PLACEHOLDER');
+      const stLabel = st === 'pending' ? 'Pending Review' : st.replace(/_/g, ' ');
       const cls = st === 'verified' ? 'status-delivered' : (st === 'rejected' || st === 'expired') ? 'status-cancelled' : 'status-pending';
-      const notes = c.rejection_reason || c.additional_info_request || (st === 'verified' ? 'Verified' : 'Awaiting admin review');
+      const notes = c.rejection_reason || c.additional_info_request || (isDemo ? 'Demo sample — cannot verify organic badge' : (st === 'verified' ? 'Verified' : 'Awaiting admin review'));
+      const certTitle = c.document_name || `${c.certificate_type}-${c.id}.pdf`;
       return `
         <tr>
-          <td><strong>${escapeHtml(c.certificate_type)}</strong></td>
+          <td>
+            <strong>${escapeHtml(c.certificate_type)}</strong>
+            ${isDemo ? `<br><span style="font-size:10px; background:#FEF3C7; color:#92400E; padding:1px 6px; border-radius:999px; font-weight:700;">DEMO ONLY</span>` : ''}
+          </td>
           <td>${escapeHtml(c.issuing_authority || '—')}</td>
           <td><code>${escapeHtml(c.certificate_number || '—')}</code></td>
           <td>
@@ -2650,12 +2674,17 @@ window.loadFarmerCertificates = async function() {
           </td>
           <td>
             ${c.has_document ? `
-              <button type="button" class="btn-secondary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/certificates/${c.id}/download', 'certificate-${c.id}.pdf', '${token}')">
-                Download
-              </button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary btn-small" onclick="previewAuthenticatedFile('${API_BASE_URL}/certificates/${c.id}/download', '${escapeHtml(certTitle)}', '${token}')">
+                  Preview
+                </button>
+                <button type="button" class="btn-secondary btn-small" onclick="downloadAuthenticatedFile('${API_BASE_URL}/certificates/${c.id}/download', '${escapeHtml(certTitle)}', '${token}')">
+                  ⬇ Download
+                </button>
+              </div>
             ` : '—'}
           </td>
-          <td><span class="status-badge ${cls}">${escapeHtml(st.replace(/_/g, ' '))}</span></td>
+          <td><span class="status-badge ${cls}">${escapeHtml(stLabel)}</span></td>
           <td style="font-size:12px; color:var(--ink-soft);">${escapeHtml(notes)}</td>
         </tr>
       `;
@@ -2703,7 +2732,8 @@ window.handleUploadCertSubmit = async function(e) {
     document_data: docMeta ? docMeta.dataUrl : null,
     document_name: docMeta ? docMeta.name : null,
     document_mime: docMeta ? docMeta.mime : null,
-    document_url: docUrl || null
+    document_url: docUrl || null,
+    is_demo: Boolean(document.getElementById('certIsDemo')?.checked)
   };
 
   try {

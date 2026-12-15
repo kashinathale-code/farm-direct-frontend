@@ -1397,14 +1397,14 @@
                 <table class="data-table" id="farmerLabReportsTable">
                   <thead>
                     <tr>
-                      <th>Dates (Sample / Report)</th>
-                      <th>Laboratory & Farm Location</th>
+                      <th>Report &amp; Dates</th>
+                      <th>Laboratory &amp; Location</th>
                       <th>Soil pH</th>
                       <th>NPK (kg/ha)</th>
                       <th>Org. C / EC</th>
                       <th>Texture</th>
                       <th>Status</th>
-                      <th>Report File</th>
+                      <th>Preview / Download</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1808,6 +1808,22 @@
           <input type="file" id="labReportFile" accept=".pdf,image/*">
         </div>
 
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label class="field-label" for="labInitialStatus">Initial Status</label>
+            <select id="labInitialStatus">
+              <option value="pending_review" selected>Pending Review (Submit to Admin)</option>
+              <option value="uploaded">Uploaded (Draft / Saved)</option>
+            </select>
+          </div>
+          <div class="input-group" style="display:flex; align-items:flex-end; padding-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer;">
+              <input type="checkbox" id="labIsDemo">
+              <span>Demo / Sample report (DEMO ONLY)</span>
+            </label>
+          </div>
+        </div>
+
         <div class="input-group">
           <label class="field-label" for="labReportDoc">Or Document URL (Optional)</label>
           <input type="url" id="labReportDoc" placeholder="https://...">
@@ -1876,6 +1892,7 @@
             <option value="NPOP Organic India">NPOP Organic India (APEDA Accredited)</option>
             <option value="Jaivik Bharat">Jaivik Bharat (FSSAI Organic)</option>
             <option value="PGS-India Organic">PGS-India Organic</option>
+            <option value="Organic farming certificate (sample)">Organic Farming Certificate (Sample / Demo)</option>
             <option value="Good Agricultural Practices (GAP)">IndGAP / GlobalG.A.P. Quality</option>
             <option value="Soil Health Card / Lab Certificate">Soil Laboratory Certificate</option>
             <option value="Other Agricultural Certificate">Other Agricultural Certificate</option>
@@ -1907,6 +1924,13 @@
         <div class="input-group">
           <label class="field-label" for="certDocFile">Upload Certificate File (PDF or Image, max 1.8 MB)</label>
           <input type="file" id="certDocFile" accept=".pdf,image/*">
+        </div>
+
+        <div class="input-group">
+          <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; cursor:pointer;">
+            <input type="checkbox" id="certIsDemo">
+            <span>This is a fictional / demonstration certificate (DEMO ONLY — never verified organic)</span>
+          </label>
         </div>
 
         <div class="input-group">

@@ -605,9 +605,15 @@
 
       tbody.innerHTML = certs.map(c => {
         const st = (c.verification_status || 'pending').toLowerCase();
+        const isDemo = Boolean(c.is_demo) || String(c.certificate_number || '').toUpperCase().startsWith('DEMO-') || String(c.issuing_authority || '').toUpperCase().includes('DEMO PLACEHOLDER');
+        const stDisplay = st === 'pending' ? 'Pending Review' : st.replace(/_/g, ' ');
         const badgeCls = st === 'verified' ? 'status-active' : (st === 'rejected' || st === 'expired' ? 'status-rejected' : 'status-pending');
+        const certFileLabel = c.document_name || `certificate-${c.id}.pdf`;
         const docBtn = c.has_document
-          ? `<button class="btn-secondary btn-small" onclick="downloadAdminCertDoc(${c.id}, '${escapeHtml(c.document_name || 'certificate-' + c.id + '.pdf')}')">⬇ View File</button>`
+          ? `<div style="display:flex; gap:4px; flex-wrap:wrap;">
+               <button class="btn-secondary btn-small" onclick="previewAdminCertDoc(${c.id}, '${escapeHtml(certFileLabel)}')">Preview</button>
+               <button class="btn-secondary btn-small" onclick="downloadAdminCertDoc(${c.id}, '${escapeHtml(certFileLabel)}')">⬇ PDF</button>
+             </div>`
           : (c.external_url
             ? `<a href="${escapeHtml(c.external_url)}" target="_blank" class="nav-link">View Doc ↗</a>`
             : 'No file');
@@ -615,19 +621,24 @@
           <tr>
             <td>#${c.id}</td>
             <td>${escapeHtml(c.farmer_name || 'Farmer #' + c.farmer_id)}</td>
-            <td><strong>${escapeHtml(c.certificate_type)}</strong></td>
+            <td>
+              <strong>${escapeHtml(c.certificate_type)}</strong>
+              ${isDemo ? `<br><span style="font-size:10px; background:#FEF3C7; color:#92400E; padding:1px 6px; border-radius:999px; font-weight:700;">DEMO ONLY</span>` : ''}
+            </td>
             <td>${escapeHtml(c.issuing_authority || '—')}</td>
             <td><code>${escapeHtml(c.certificate_number || '—')}</code></td>
             <td>${c.expiry_date ? new Date(c.expiry_date).toLocaleDateString('en-IN') : 'No Expiry'}</td>
             <td>${docBtn}</td>
             <td>
-              <span class="status-badge ${badgeCls}">${escapeHtml(st)}</span>
+              <span class="status-badge ${badgeCls}">${escapeHtml(stDisplay)}</span>
               ${c.rejection_reason ? `<br><small style="color:#DC2626;">${escapeHtml(c.rejection_reason)}</small>` : ''}
               ${c.additional_info_request ? `<br><small style="color:#B45309;">Info: ${escapeHtml(c.additional_info_request)}</small>` : ''}
             </td>
             <td>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn-primary btn-small" onclick="reviewCertificate(${c.id}, 'verified')">Verify</button>
+                ${isDemo
+                  ? `<span style="font-size:11px; color:#92400E; font-weight:600;">Demo sample (cannot verify)</span>`
+                  : `<button class="btn-primary btn-small" onclick="reviewCertificate(${c.id}, 'verified')">Verify</button>`}
                 <button class="btn-secondary btn-small" onclick="reviewCertificate(${c.id}, 'under_review')">Request Info</button>
                 <button class="btn-secondary btn-small" style="color:#DC2626;" onclick="reviewCertificate(${c.id}, 'rejected')">Reject</button>
               </div>
@@ -640,6 +651,14 @@
     }
   };
   const loadAdminCertificates = window.loadAdminCertificates;
+
+  window.previewAdminCertDoc = async function (certId, filename) {
+    try {
+      await previewAuthenticatedFile(`${BASE_URL}/certificates/${certId}/download`, filename, token);
+    } catch (err) {
+      showToast(err.message || 'Could not preview certificate document', 'error');
+    }
+  };
 
   window.downloadAdminCertDoc = async function (certId, filename) {
     try {
@@ -785,17 +804,26 @@
         ].filter(Boolean).join(' · ') || 'Document-only submission';
 
         const st = (r.status || 'uploaded').toLowerCase();
+        const isDemo = Boolean(r.is_demo) || String(r.report_number || '').toUpperCase().startsWith('DEMO-') || String(r.lab_name || '').toLowerCase().includes('fictional');
         const badgeCls = st === 'verified' ? 'status-active' : (st === 'rejected' ? 'status-rejected' : 'status-pending');
+        const soilLabel = r.document_name || r.report_number || `soil-report-${r.id}.pdf`;
         const docBtn = r.has_document
-          ? `<button class="btn-secondary btn-small" onclick="downloadAdminSoilDoc(${r.id}, '${escapeHtml(r.document_name || 'soil-report-' + r.id + '.pdf')}')">⬇ Download</button>`
+          ? `<div style="display:flex; gap:4px; flex-wrap:wrap;">
+               <button class="btn-secondary btn-small" onclick="previewAdminSoilDoc(${r.id}, '${escapeHtml(soilLabel)}')">Preview</button>
+               <button class="btn-secondary btn-small" onclick="downloadAdminSoilDoc(${r.id}, '${escapeHtml(soilLabel)}')">⬇ PDF</button>
+             </div>`
           : (r.external_url ? `<a href="${escapeHtml(r.external_url)}" target="_blank" class="nav-link">Open Link ↗</a>` : 'No file');
 
         return `
           <tr>
             <td>#${r.id}</td>
             <td>${escapeHtml(r.farmer_name || 'Farmer #' + r.farmer_id)}</td>
-            <td><strong>${escapeHtml(r.lab_name || 'Lab')}</strong><br><small style="color:var(--ink-muted);">${escapeHtml(r.farm_location || 'Farm')}</small></td>
-            <td>Sample: ${r.sample_date ? new Date(r.sample_date).toLocaleDateString('en-IN') : '—'}<br><small>Report: ${r.testing_date ? new Date(r.testing_date).toLocaleDateString('en-IN') : '—'}</small></td>
+            <td>
+              <strong>${escapeHtml(r.lab_name || 'Lab')}</strong>
+              ${isDemo ? `<br><span style="font-size:10px; background:#FEF3C7; color:#92400E; padding:1px 6px; border-radius:999px; font-weight:700;">DEMO ONLY</span>` : ''}
+              <br><small style="color:var(--ink-muted);">${escapeHtml(r.farm_location || 'Farm')}</small>
+            </td>
+            <td>Sample: ${r.sample_date ? new Date(r.sample_date).toLocaleDateString('en-IN') : '—'}<br><small>Report: ${r.testing_date ? new Date(r.testing_date).toLocaleDateString('en-IN') : '—'}</small><br><small>Uploaded: ${r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : '—'}</small></td>
             <td style="max-width:220px; font-size:12px;">${escapeHtml(vals)}</td>
             <td>${docBtn}</td>
             <td><span class="status-badge ${badgeCls}">${escapeHtml(st)}</span></td>
@@ -810,6 +838,14 @@
       }).join('');
     } catch (err) {
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load soil reports.</td></tr>';
+    }
+  };
+
+  window.previewAdminSoilDoc = async function (reportId, filename) {
+    try {
+      await previewAuthenticatedFile(`${BASE_URL}/soil-health/lab-reports/${reportId}/download`, filename, token);
+    } catch (err) {
+      showToast(err.message || 'Could not preview soil report', 'error');
     }
   };
 
@@ -864,20 +900,34 @@
       const bkData = await bkRes.json();
 
       const services = svcData.services || [];
+      const providers = svcData.providers || [];
       const bookings = bkData.bookings || [];
+
+      const provSelect = document.getElementById('admExtraSvcProviderId');
+      if (provSelect) {
+        provSelect.innerHTML = providers.length > 0
+          ? providers.map(p => `<option value="${p.id}">${escapeHtml(p.provider_name)} (${p.is_demo || !p.is_verified ? 'DEMO ONLY' : 'Verified'})</option>`).join('')
+          : '<option value="">No providers added yet</option>';
+      }
 
       if (svcBody) {
         if (services.length === 0) {
-          svcBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No service listings registered yet. Add authentic providers using the form above.</td></tr>';
+          svcBody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No service listings registered yet. Add authentic or demo-only providers using the form above.</td></tr>';
         } else {
-          svcBody.innerHTML = services.map(s => `
+          svcBody.innerHTML = services.map(s => {
+            const isDemo = Boolean(s.provider_demo) || !s.provider_verified;
+            return `
             <tr>
               <td>#${s.id}</td>
-              <td><strong>${escapeHtml(s.provider_name)}</strong><br><small style="color:var(--ink-muted);">${escapeHtml(s.contact_phone || 'No phone')}</small></td>
+              <td>
+                <strong>${escapeHtml(s.provider_name)}</strong>
+                ${isDemo ? `<br><span style="font-size:10px; background:#FEF3C7; color:#92400E; padding:1px 6px; border-radius:999px; font-weight:700;">DEMO ONLY (Unverified)</span>` : `<br><span style="font-size:10px; background:#DEF7EC; color:#03543F; padding:1px 6px; border-radius:999px; font-weight:700;">✓ Verified Business</span>`}
+                <br><small style="color:var(--ink-muted);">${escapeHtml(s.contact_phone || 'No phone configured')}</small>
+              </td>
               <td><span class="status-badge status-pending">${escapeHtml(s.service_group === 'cold_chain' ? 'Cold-Chain' : 'Equipment')}</span><br><small>${escapeHtml(s.category || s.service_type || '')}</small></td>
               <td><strong>${escapeHtml(s.title || s.service_title)}</strong></td>
               <td>${escapeHtml(s.location || s.district || '—')}${s.capacity ? `<br><small>Cap: ${escapeHtml(s.capacity)}</small>` : ''}</td>
-              <td>${Number(s.price || 0) > 0 ? `₹${Number(s.price).toFixed(0)} / ${escapeHtml(s.pricing_unit || 'unit')}` : 'On Quote'}</td>
+              <td>${Number(s.price || 0) > 0 ? `₹${Number(s.price).toFixed(0)} / ${escapeHtml(s.pricing_unit || 'unit')}` : 'Quote required'}</td>
               <td><span class="status-badge ${s.is_active && s.provider_active ? 'status-active' : 'status-rejected'}">${s.is_active && s.provider_active ? 'Active' : 'Inactive'}</span></td>
               <td>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -886,7 +936,8 @@
                 </div>
               </td>
             </tr>
-          `).join('');
+          `;
+          }).join('');
         }
       }
 
@@ -920,19 +971,21 @@
 
   window.handleAdminAddFarmService = async function (e) {
     e.preventDefault();
+    const isDemo = Boolean(document.getElementById('admSvcIsDemo')?.checked);
     const payload = {
       provider_name: document.getElementById('admSvcProviderName').value.trim(),
       service_group: document.getElementById('admSvcGroup').value,
       category: document.getElementById('admSvcCategory').value.trim(),
-      service_title: document.getElementById('admSvcTitle').value.trim(),
-      district: document.getElementById('admSvcDistrict').value.trim(),
-      location: document.getElementById('admSvcLocation').value.trim(),
-      contact_phone: document.getElementById('admSvcPhone').value.trim(),
+      service_title: document.getElementById('admSvcTitle').value.trim() || null,
+      district: document.getElementById('admSvcDistrict').value.trim() || null,
+      location: document.getElementById('admSvcLocation').value.trim() || null,
+      contact_phone: document.getElementById('admSvcPhone').value.trim() || null,
       price: parseFloat(document.getElementById('admSvcPrice').value) || 0,
-      pricing_unit: document.getElementById('admSvcUnit').value.trim() || 'per_day',
+      pricing_unit: document.getElementById('admSvcUnit').value.trim() || 'Quote required',
       capacity: document.getElementById('admSvcCapacity').value.trim() || null,
-      description: document.getElementById('admSvcDesc').value.trim(),
-      is_verified: true
+      description: document.getElementById('admSvcDesc').value.trim() || null,
+      is_demo: isDemo,
+      is_verified: !isDemo
     };
     try {
       const res = await adminFetch('/farm-services/admin/providers', {
@@ -941,11 +994,43 @@
       });
       const data = await res.json();
       if (res.ok) {
-        showToast('Farm service added successfully!', 'success');
+        showToast(isDemo ? 'Demo service listing added (marked DEMO ONLY — unverified).' : 'Farm service added successfully!', 'success');
         document.getElementById('adminAddServiceForm').reset();
         loadAdminFarmServices();
       } else {
         showToast(data.error || 'Could not add farm service', 'error');
+      }
+    } catch (err) {
+      showToast('Network error adding service', 'error');
+    }
+  };
+
+  window.handleAdminAddExtraService = async function (e) {
+    e.preventDefault();
+    const provider_id = parseInt(document.getElementById('admExtraSvcProviderId').value, 10);
+    if (!provider_id) {
+      showToast('Please select an existing provider first.', 'error');
+      return;
+    }
+    const payload = {
+      provider_id,
+      service_group: document.getElementById('admExtraSvcGroup').value,
+      title: document.getElementById('admExtraSvcTitle').value.trim(),
+      location: document.getElementById('admExtraSvcLocation').value.trim() || null,
+      description: document.getElementById('admExtraSvcDesc').value.trim() || null
+    };
+    try {
+      const res = await adminFetch('/farm-services/admin/services', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast('Service attached to provider!', 'success');
+        document.getElementById('adminAddExtraServiceForm').reset();
+        loadAdminFarmServices();
+      } else {
+        showToast(data.error || 'Could not add service', 'error');
       }
     } catch (err) {
       showToast('Network error adding service', 'error');

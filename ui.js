@@ -679,3 +679,72 @@ window.openAuthenticatedHtml = async function(url, authToken) {
     if (typeof showToast === 'function') showToast('Could not open invoice preview', 'error');
   }
 };
+
+window.previewAuthenticatedFile = async function(url, title, authToken) {
+  const tk = authToken || localStorage.getItem('token');
+  try {
+    const res = await fetch(url, {
+      headers: tk ? { 'Authorization': `Bearer ${tk}` } : {}
+    });
+    if (!res.ok) {
+      let msg = 'Unable to preview document';
+      try {
+        const errData = await res.json();
+        msg = errData.error || msg;
+      } catch (_) {}
+      if (typeof showToast === 'function') showToast(msg, 'error');
+      else alert(msg);
+      return;
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const json = await res.json();
+      if (json.external_url) {
+        window.open(json.external_url, '_blank', 'noopener');
+        return;
+      }
+    }
+
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    let overlay = document.getElementById('fdDocPreviewOverlay');
+    if (overlay) overlay.remove();
+
+    overlay = document.createElement('div');
+    overlay.id = 'fdDocPreviewOverlay';
+    overlay.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:99999; display:flex; align-items:center; justify-content:center; padding:20px;';
+
+    const isImage = (blob.type || contentType).startsWith('image/');
+    const bodyHtml = isImage
+      ? `<img src="${blobUrl}" alt="${escapeHtml(title || 'Document Preview')}" style="max-width:100%; max-height:74vh; object-fit:contain; border-radius:6px; display:block; margin:0 auto;">`
+      : `<iframe src="${blobUrl}" title="${escapeHtml(title || 'Document Preview')}" style="width:100%; height:74vh; border:1px solid #E5E7EB; border-radius:6px; background:#fff;"></iframe>`;
+
+    overlay.innerHTML = `
+      <div style="background:#fff; width:min(920px, 96vw); border-radius:12px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 18px; border-bottom:1px solid #E5E7EB; background:#F8FAFC;">
+          <strong style="font-size:15px; color:#143D2B;">${escapeHtml(title || 'Document Preview')}</strong>
+          <div style="display:flex; gap:8px;">
+            <a href="${blobUrl}" download="${escapeHtml(title || 'document.pdf')}" class="btn-primary btn-small" style="text-decoration:none;">⬇ Download</a>
+            <button type="button" id="fdDocPreviewCloseBtn" class="btn-secondary btn-small">Close</button>
+          </div>
+        </div>
+        <div style="padding:14px; background:#F1F5F9;">${bodyHtml}</div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    const closePreview = () => {
+      overlay.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    };
+    document.getElementById('fdDocPreviewCloseBtn').addEventListener('click', closePreview);
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) closePreview();
+    });
+  } catch (err) {
+    console.error('Preview error:', err);
+    if (typeof showToast === 'function') showToast('Could not preview file', 'error');
+  }
+};
