@@ -189,7 +189,7 @@
       const res = await adminFetch(`/admin/users?${queryParams.toString()}`);
       if (!res.ok) throw new Error('Failed to fetch users');
       const data = await res.json();
-      const users = data.users || [];
+      const users = Array.isArray(data) ? data : (data.users || []);
 
       if (users.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No matching users found.</td></tr>';
@@ -198,7 +198,9 @@
 
       tbody.innerHTML = users.map(u => {
         const isSuspended = u.status === 'suspended';
+        const isPending = u.status === 'pending_approval';
         const isFarmer = u.role === 'farmer';
+        const isVerifiedFarmer = Boolean(u.is_verified || u.is_verified_farmer);
         return `
           <tr>
             <td>#${u.id}</td>
@@ -206,15 +208,15 @@
               <strong>${escapeHtml(u.name)}</strong><br>
               <span style="font-size:0.8rem; color:var(--ink-soft);">${escapeHtml(u.email)}</span>
             </td>
-            <td><span class="status-badge status-${u.role}">${escapeHtml(u.role)}</span></td>
+            <td><span class="status-badge status-${escapeHtml(u.role)}">${escapeHtml(u.role)}</span></td>
             <td>
-              <span class="status-badge ${isSuspended ? 'status-cancelled' : 'status-delivered'}">
+              <span class="status-badge ${isSuspended ? 'status-cancelled' : isPending ? 'status-pending' : 'status-delivered'}">
                 ${escapeHtml(u.status || 'active')}
               </span>
             </td>
             <td>${escapeHtml(u.location || '—')}</td>
             <td>
-              ${isFarmer ? (u.is_verified_farmer 
+              ${isFarmer ? (isVerifiedFarmer 
                 ? '<span style="color:#15803D; font-weight:600;">✓ Verified</span>' 
                 : '<span style="color:#B45309;">Unverified</span>') : '—'}
             </td>
@@ -222,12 +224,12 @@
             <td>
               <div style="display:flex; gap:6px;">
                 ${isFarmer ? `
-                  <button class="btn-secondary btn-small" onclick="toggleFarmerVerification(${u.id}, ${!!u.is_verified_farmer})">
-                    ${u.is_verified_farmer ? 'Revoke Verif' : 'Verify'}
+                  <button class="btn-secondary btn-small" onclick="toggleFarmerVerification(${u.id}, ${isVerifiedFarmer})">
+                    ${isVerifiedFarmer ? 'Revoke Verif' : 'Verify'}
                   </button>
                 ` : ''}
-                <button class="btn-${isSuspended ? 'primary' : 'secondary'} btn-small" onclick="toggleUserStatus(${u.id}, '${u.status || 'active'}')">
-                  ${isSuspended ? 'Activate' : 'Suspend'}
+                <button class="btn-${isSuspended || isPending ? 'primary' : 'secondary'} btn-small" onclick="toggleUserStatus(${u.id}, '${escapeHtml(u.status || 'active')}')">
+                  ${isSuspended || isPending ? 'Activate' : 'Suspend'}
                 </button>
               </div>
             </td>
@@ -262,8 +264,8 @@
   };
 
   window.toggleUserStatus = async function (userId, currentStatus) {
-    const nextStatus = currentStatus === 'suspended' ? 'active' : 'suspended';
-    const reason = prompt(`Enter reason for marking user account ${nextStatus}:`);
+    const nextStatus = (currentStatus === 'suspended' || currentStatus === 'pending_approval') ? 'active' : 'suspended';
+    const reason = prompt(`Enter reason for marking user account ${nextStatus}:`, nextStatus === 'active' ? 'Approved / Activated by platform administrator' : 'Suspended by administrator');
     if (!reason) return;
 
     try {
@@ -275,6 +277,7 @@
       if (res.ok) {
         showToast(data.message || 'User status updated', 'success');
         loadAdminUsers();
+        if (typeof loadAdminFleet === 'function') loadAdminFleet();
       } else {
         showToast(data.error || 'Failed to update status', 'error');
       }
@@ -338,7 +341,7 @@
       const res = await adminFetch(`/admin/crops?status=${status}`);
       if (!res.ok) throw new Error('Failed to fetch crops');
       const data = await res.json();
-      const crops = data.crops || [];
+      const crops = Array.isArray(data) ? data : (data.crops || []);
 
       if (crops.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No crops listed.</td></tr>';
@@ -348,11 +351,11 @@
       tbody.innerHTML = crops.map(c => `
         <tr>
           <td>#${c.id}</td>
-          <td><strong>${escapeHtml(c.name)}</strong></td>
+          <td><strong>${escapeHtml(c.crop_name || c.name || 'Produce')}</strong></td>
           <td>${escapeHtml(c.farmer_name || 'Farmer #' + c.farmer_id)}</td>
           <td><span class="category-badge">${escapeHtml(c.category || 'Produce')}</span></td>
-          <td>₹${c.price} / ${escapeHtml(c.unit || 'kg')}</td>
-          <td>${c.quantity} ${escapeHtml(c.unit || 'kg')}</td>
+          <td>₹${c.price_per_kg ?? c.price ?? 0} / ${escapeHtml(c.unit || 'kg')}</td>
+          <td>${c.quantity_available ?? c.quantity ?? 0} ${escapeHtml(c.unit || 'kg')}</td>
           <td>
             <span class="status-badge ${c.moderation_status === 'suspended' ? 'status-cancelled' : c.moderation_status === 'flagged' ? 'status-pending' : 'status-delivered'}">
               ${escapeHtml(c.moderation_status || 'active')}
@@ -413,7 +416,7 @@
       const res = await adminFetch(`/admin/orders?status=${status}`);
       if (!res.ok) throw new Error('Failed to fetch orders');
       const data = await res.json();
-      const orders = data.orders || [];
+      const orders = Array.isArray(data) ? data : (data.orders || []);
 
       if (orders.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No orders found.</td></tr>';
@@ -502,7 +505,7 @@
     try {
       const res = await adminFetch('/admin/users?role=delivery_partner&status=active');
       const data = await res.json();
-      const partners = data.users || [];
+      const partners = Array.isArray(data) ? data : (data.users || []);
       if (partners.length === 0) {
         select.innerHTML = '<option value="">No active delivery partners registered</option>';
       } else {
@@ -552,36 +555,47 @@
   async function loadAdminFleet() {
     const tbody = document.querySelector('#adminFleetTable tbody');
     if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">Fetching fleet partners...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px;">Fetching fleet partners...</td></tr>';
 
     try {
-      const res = await adminFetch('/admin/users?role=delivery_partner');
+      const res = await adminFetch('/delivery/partners');
       const data = await res.json();
-      const drivers = data.users || [];
+      const drivers = Array.isArray(data) ? data : (data.partners || data.users || []);
 
       if (drivers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px;">No delivery partners created yet. Click "+ Add Delivery Partner" above.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:20px;">No delivery partners created yet. Click "+ Add Delivery Partner" above.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = drivers.map(d => `
+      tbody.innerHTML = drivers.map(d => {
+        const st = (d.status || 'active').toLowerCase();
+        const isSuspendedOrPending = st === 'suspended' || st === 'pending_approval';
+        const statusCls = st === 'active' ? 'status-delivered' : st === 'suspended' ? 'status-cancelled' : 'status-pending';
+        return `
         <tr>
           <td>#${d.id}</td>
-          <td><strong>${escapeHtml(d.name)}</strong></td>
+          <td><strong>${escapeHtml(d.name)}</strong><br><small style="color:var(--ink-soft);">${escapeHtml(d.email || '')}</small></td>
           <td>${escapeHtml(d.phone || '—')}</td>
           <td>${escapeHtml(d.vehicle_type || 'Vehicle')} (${escapeHtml(d.vehicle_number || '—')})</td>
-          <td><code>${escapeHtml(d.driving_license_number || '—')}</code></td>
-          <td>${escapeHtml(d.service_city || d.location || 'General')}</td>
+          <td><code>${escapeHtml(d.license_number || d.driving_license_number || '—')}</code></td>
+          <td>${escapeHtml(d.operating_district || d.service_city || d.location || 'General')}</td>
+          <td><span class="status-badge ${statusCls}">${escapeHtml(st)}</span></td>
           <td>
             <span class="status-badge ${d.is_sharing_location ? 'status-delivered' : 'status-pending'}">
               ${d.is_sharing_location ? '● Live Sharing' : 'Offline'}
             </span>
           </td>
-          <td>${d.completed_deliveries || 0} Trips</td>
+          <td>${d.completed_deliveries || 0} / ${d.total_assignments || 0}</td>
+          <td>
+            <button class="btn-${isSuspendedOrPending ? 'primary' : 'secondary'} btn-small" onclick="toggleUserStatus(${d.id}, '${escapeHtml(st)}')">
+              ${isSuspendedOrPending ? 'Activate' : 'Suspend'}
+            </button>
+          </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     } catch (err) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#DC2626; padding:20px;">Failed to load fleet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:#DC2626; padding:20px;">Failed to load fleet.</td></tr>';
     }
   }
 

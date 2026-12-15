@@ -412,7 +412,7 @@
                   <option value="">All Statuses</option>
                   <option value="active">Active</option>
                   <option value="suspended">Suspended</option>
-                  <option value="pending_verification">Pending Verification</option>
+                  <option value="pending_approval">Pending Approval</option>
                 </select>
               </div>
             </div>
@@ -585,9 +585,15 @@
         <!-- SECTION 6: DELIVERY FLEET & ASSIGNMENTS -->
         <section id="adminLogisticsView" class="dashboard-view">
           <div class="card">
-            <div class="card-header">
-              <h3>Delivery Partner Fleet</h3>
-              <p>Active fleet members, vehicle profiles, and assigned delivery routes.</p>
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <div>
+                <h3>Delivery Partner Fleet</h3>
+                <p>Manage delivery partner accounts (activate / suspend), vehicle profiles, and live tracking status.</p>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn-primary btn-small" onclick="showAdminSection('adminCreateDriverView', 'Create Delivery Partner', 'navAdminCreateDriver')">+ Add Delivery Partner</button>
+                <button class="btn-secondary btn-small" onclick="showAdminSection('adminLogisticsView', 'Logistics Fleet & Assignments', 'navAdminLogistics')">↻ Refresh</button>
+              </div>
             </div>
             <div class="card-body">
               <div class="table-responsive">
@@ -595,17 +601,19 @@
                   <thead>
                     <tr>
                       <th>Partner ID</th>
-                      <th>Name</th>
+                      <th>Name &amp; Email</th>
                       <th>Phone</th>
                       <th>Vehicle</th>
                       <th>License</th>
-                      <th>Service City</th>
-                      <th>Active Tracking</th>
-                      <th>Completed Trips</th>
+                      <th>Service Area</th>
+                      <th>Account Status</th>
+                      <th>Tracking</th>
+                      <th>Trips</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr><td colspan="8" style="text-align:center; padding:20px;">Loading logistics fleet...</td></tr>
+                    <tr><td colspan="10" style="text-align:center; padding:20px;">Loading logistics fleet...</td></tr>
                   </tbody>
                 </table>
               </div>

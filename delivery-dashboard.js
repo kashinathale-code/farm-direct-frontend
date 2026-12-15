@@ -84,20 +84,57 @@
     }
   };
 
-  // Helper for Authenticated Fetch
+  // Helper for Authenticated Fetch (Enforces live session & suspended checks)
   async function driverFetch(endpoint, options = {}) {
     const headers = options.headers || {};
     headers['Authorization'] = `Bearer ${token}`;
     if (!headers['Content-Type'] && !(options.body instanceof FormData)) {
       headers['Content-Type'] = 'application/json';
     }
-    return fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+    const res = await fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+    if (res.status === 401 || res.status === 403) {
+      let errMsg = 'Session expired or delivery partner account suspended.';
+      try {
+        const clone = res.clone();
+        const errData = await clone.json();
+        if (errData && errData.error) errMsg = errData.error;
+      } catch (_) {}
+      alert(errMsg);
+      localStorage.clear();
+      window.location.href = 'delivery-login.html';
+    }
+    return res;
+  }
+
+  async function syncDriverProfile() {
+    try {
+      const res = await driverFetch('/delivery/profile');
+      if (!res.ok) return;
+      const data = await res.json();
+      const p = data.partner;
+      if (!p) return;
+      if (p.status !== 'active') {
+        alert(`Your delivery partner account is currently '${p.status}'. Contact platform administration.`);
+        localStorage.clear();
+        window.location.href = 'delivery-login.html';
+        return;
+      }
+      if (partnerNameEl) partnerNameEl.textContent = p.name || 'Partner Driver';
+      const vehEl = document.getElementById('driverVehicleSummary');
+      if (vehEl) {
+        const vehText = [p.vehicle_type, p.vehicle_number].filter(Boolean).join(' · ');
+        if (vehText) vehEl.textContent = vehText;
+      }
+    } catch (err) {
+      console.warn('Driver profile sync warning:', err.message);
+    }
   }
 
   // ============================================================================
   // GPS LIVE LOCATION TRACKING MODULE
   // ============================================================================
   let isTrackingActive = false;
+  let activePrimaryAssignmentId = null;
   let geoWatchId = null;
   let currentLat = 18.5204;
   let currentLng = 73.8567; // Default Pune region
@@ -134,12 +171,12 @@
     }
 
     // Inform backend tracking toggle
-    driverFetch('/delivery/toggle-live-tracking', {
+    driverFetch('/delivery/toggle-location-sharing', {
       method: 'POST',
       body: JSON.stringify({ is_sharing: true })
     }).catch(err => console.error(err));
 
-    showToast('GPS tracking activated. Transmitting location every 20 seconds.', 'success');
+    showToast('GPS tracking activated. Transmitting location telemetry.', 'success');
 
     // Acquire watch
     geoWatchId = navigator.geolocation.watchPosition(
@@ -154,13 +191,13 @@
         }
 
         // Post to backend
-        driverFetch('/delivery/location', {
+        driverFetch('/delivery/location-update', {
           method: 'POST',
           body: JSON.stringify({
+            assignment_id: activePrimaryAssignmentId,
             latitude: currentLat,
             longitude: currentLng,
-            speed_kmh: parseFloat(speed) || 0,
-            accuracy_meters: accuracy
+            speed_kmh: parseFloat(speed) || 0
           })
         }).catch(e => console.warn('GPS log failed:', e));
 
@@ -201,7 +238,7 @@
     }
     if (coordsEl) coordsEl.textContent = 'GPS: Standby';
 
-    driverFetch('/delivery/toggle-live-tracking', {
+    driverFetch('/delivery/toggle-location-sharing', {
       method: 'POST',
       body: JSON.stringify({ is_sharing: false })
     }).catch(err => console.error(err));
@@ -249,13 +286,18 @@
     if (!container) return;
 
     try {
-      const res = await driverFetch('/delivery/assignments');
+      const res = await driverFetch('/delivery/assigned');
       if (!res.ok) throw new Error('Failed to load assignments');
       const data = await res.json();
-      const all = data.assignments || [];
+      const all = Array.isArray(data) ? data : (data.assignments || []);
 
-      // Filter active (not delivered)
-      const active = all.filter(a => a.status !== 'delivered' && a.status !== 'failed');
+      // Normalize status and filter active (not delivered/failed/cancelled)
+      const active = all.filter(a => {
+        const st = a.delivery_status || a.status || 'assigned';
+        return !['delivered', 'failed', 'cancelled'].includes(st);
+      });
+      activePrimaryAssignmentId = active.length > 0 ? (active[0].assignment_id || active[0].id) : null;
+
       const badge = document.getElementById('activeShipmentBadge');
       if (badge) badge.textContent = active.length;
 
@@ -277,28 +319,34 @@
       }
 
       container.innerHTML = active.map(a => {
+        const asnId = a.assignment_id || a.id;
+        const st = a.delivery_status || a.status || 'assigned';
+        const pickupLoc = a.farmer_pickup_location || a.pickup_address || a.farmer_district || 'Farm Location';
+        const deliveryLoc = a.buyer_delivery_address || a.delivery_address || a.buyer_district || 'Customer Address';
+        const assignedDate = a.assigned_at || a.pickup_time || a.created_at;
+
         return `
           <div class="delivery-order-card">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
               <div>
-                <span style="font-size:0.8rem; font-weight:700; color:#B45309; text-transform:uppercase;">Assignment #ASN-${a.id}</span>
+                <span style="font-size:0.8rem; font-weight:700; color:#B45309; text-transform:uppercase;">Assignment #ASN-${asnId}</span>
                 <h3 style="margin:4px 0 0 0;">${escapeHtml(a.crop_name || 'Agricultural Produce')} — ${a.quantity} kg</h3>
                 <span style="font-size:0.88rem; color:var(--ink-soft);">Order #ORD-${a.order_id} · Value: ₹${Number(a.total_price || 0).toLocaleString('en-IN')}</span>
               </div>
-              <span class="status-badge status-${a.status}">${escapeHtml(a.status)}</span>
+              <span class="status-badge status-${escapeHtml(st)}">${escapeHtml(st.replace(/_/g, ' '))}</span>
             </div>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; background:var(--surface-alt); padding:14px; border-radius:8px; margin-bottom:16px;">
               <div>
                 <strong style="display:block; color:#143D2B; font-size:0.85rem; margin-bottom:4px;">📍 1. PICKUP (FARM)</strong>
                 <div>${escapeHtml(a.farmer_name || 'Farmer')}</div>
-                <div style="font-size:0.85rem; color:var(--ink-soft);">${escapeHtml(a.pickup_address || a.farmer_location || 'Farm Location')}</div>
+                <div style="font-size:0.85rem; color:var(--ink-soft);">${escapeHtml(pickupLoc)}${a.farmer_district ? ` (${escapeHtml(a.farmer_district)})` : ''}</div>
                 ${a.farmer_phone ? `<div style="font-size:0.85rem; margin-top:2px;">📞 <a href="tel:${escapeHtml(a.farmer_phone)}">${escapeHtml(a.farmer_phone)}</a></div>` : ''}
               </div>
               <div>
                 <strong style="display:block; color:#0369A1; font-size:0.85rem; margin-bottom:4px;">🏁 2. DELIVERY DESTINATION</strong>
                 <div>${escapeHtml(a.buyer_name || 'Buyer')}</div>
-                <div style="font-size:0.85rem; color:var(--ink-soft);">${escapeHtml(a.delivery_address || a.buyer_location || 'Customer Address')}</div>
+                <div style="font-size:0.85rem; color:var(--ink-soft);">${escapeHtml(deliveryLoc)}${a.buyer_district ? ` (${escapeHtml(a.buyer_district)})` : ''}</div>
                 ${a.buyer_phone ? `<div style="font-size:0.85rem; margin-top:2px;">📞 <a href="tel:${escapeHtml(a.buyer_phone)}">${escapeHtml(a.buyer_phone)}</a></div>` : ''}
               </div>
             </div>
@@ -306,27 +354,30 @@
             <!-- Lifecycle Actions -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <div style="font-size:0.85rem; color:var(--ink-soft);">
-                Assigned: ${new Date(a.assigned_at).toLocaleDateString('en-IN')}
+                Assigned: ${assignedDate ? new Date(assignedDate).toLocaleDateString('en-IN') : 'Recent'}
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                ${a.status === 'assigned' ? `
-                  <button class="delivery-step-btn" style="background:#2E7D32; color:#FFF;" onclick="advanceDeliveryStatus(${a.id}, 'picked_up')">
-                    ✓ Confirm Pickup from Farm
+                ${st === 'assigned' ? `
+                  <button class="delivery-step-btn" style="background:#2E7D32; color:#FFF;" onclick="advanceDeliveryStatus(${asnId}, 'picked_up')">
+                    ✓ Mark Picked Up
                   </button>
                 ` : ''}
-                ${a.status === 'picked_up' ? `
-                  <button class="delivery-step-btn" style="background:#0369A1; color:#FFF;" onclick="advanceDeliveryStatus(${a.id}, 'in_transit')">
-                    🚚 Start In Transit
+                ${st === 'picked_up' ? `
+                  <button class="delivery-step-btn" style="background:#0369A1; color:#FFF;" onclick="advanceDeliveryStatus(${asnId}, 'in_transit')">
+                    🚚 Mark In Transit
                   </button>
                 ` : ''}
-                ${a.status === 'in_transit' ? `
-                  <button class="delivery-step-btn" style="background:#6D28D9; color:#FFF;" onclick="advanceDeliveryStatus(${a.id}, 'out_for_delivery')">
+                ${st === 'in_transit' ? `
+                  <button class="delivery-step-btn" style="background:#6D28D9; color:#FFF;" onclick="advanceDeliveryStatus(${asnId}, 'out_for_delivery')">
                     📦 Out for Delivery
                   </button>
+                  <button class="delivery-step-btn" style="background:#15803D; color:#FFF;" onclick="openProofModal(${asnId})">
+                    ✓ Mark Delivered
+                  </button>
                 ` : ''}
-                ${a.status === 'out_for_delivery' ? `
-                  <button class="delivery-step-btn" style="background:#15803D; color:#FFF;" onclick="openProofModal(${a.id})">
-                    Handover & Proof of Delivery
+                ${st === 'out_for_delivery' ? `
+                  <button class="delivery-step-btn" style="background:#15803D; color:#FFF;" onclick="openProofModal(${asnId})">
+                    ✓ Handover &amp; Mark Delivered
                   </button>
                 ` : ''}
               </div>
@@ -341,16 +392,16 @@
   }
 
   window.advanceDeliveryStatus = async function (assignmentId, nextStatus) {
-    if (!confirm(`Mark delivery status as "${nextStatus}"?`)) return;
+    if (!confirm(`Mark delivery status as "${nextStatus.replace(/_/g, ' ')}"?`)) return;
 
     try {
-      const res = await driverFetch(`/delivery/status/${assignmentId}`, {
+      const res = await driverFetch('/delivery/status', {
         method: 'PUT',
-        body: JSON.stringify({ status: nextStatus })
+        body: JSON.stringify({ assignment_id: assignmentId, status: nextStatus })
       });
       const data = await res.json();
       if (res.ok) {
-        showToast(`Status updated to ${nextStatus}!`, 'success');
+        showToast(`Status updated to ${nextStatus.replace(/_/g, ' ')}!`, 'success');
         loadDriverActiveDeliveries();
       } else {
         showToast(data.error || 'Failed to update status', 'error');
@@ -399,14 +450,16 @@
 
     try {
       const payload = {
+        assignment_id: parseInt(assignmentId, 10),
+        proof_type: 'delivery',
         recipient_name: recipientName,
         notes: notes || 'Delivery completed successfully',
         photo_url: photoUrl,
-        delivered_lat: currentLat,
-        delivered_lng: currentLng
+        latitude: currentLat,
+        longitude: currentLng
       };
 
-      const res = await driverFetch(`/delivery/proof/${assignmentId}`, {
+      const res = await driverFetch('/delivery/proof', {
         method: 'POST',
         body: JSON.stringify(payload)
       });
@@ -448,8 +501,8 @@
         <tr>
           <td><strong>#ORD-${o.id}</strong></td>
           <td>${escapeHtml(o.crop_name)} (${o.quantity} kg)</td>
-          <td>${escapeHtml(o.farmer_location || o.pickup_address || 'Farm')}</td>
-          <td>${escapeHtml(o.delivery_address || o.buyer_location || 'Customer')}</td>
+          <td>${escapeHtml(o.farmer_district || o.farmer_location || 'Farm Hub')}</td>
+          <td>${escapeHtml(o.buyer_district || o.buyer_location || 'Destination')}</td>
           <td><strong>₹${Number(o.total_price || 0).toLocaleString('en-IN')}</strong></td>
           <td>
             <button class="btn-primary btn-small" onclick="claimDeliveryOrder(${o.id})">
@@ -467,7 +520,7 @@
     if (!confirm(`Accept pickup and delivery for Order #ORD-${orderId}?`)) return;
 
     try {
-      const res = await driverFetch('/delivery/assign', {
+      const res = await driverFetch('/delivery/claim', {
         method: 'POST',
         body: JSON.stringify({ order_id: orderId })
       });
@@ -492,26 +545,31 @@
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Loading trip history...</td></tr>';
 
     try {
-      const res = await driverFetch('/delivery/assignments');
+      const res = await driverFetch('/delivery/assigned');
       const data = await res.json();
-      const all = data.assignments || [];
-      const completed = all.filter(a => a.status === 'delivered');
+      const all = Array.isArray(data) ? data : (data.assignments || []);
+      const completed = all.filter(a => (a.delivery_status || a.status) === 'delivered');
 
       if (completed.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">No completed trips recorded yet.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = completed.map(c => `
+      tbody.innerHTML = completed.map(c => {
+        const asnId = c.assignment_id || c.id;
+        const delTime = c.delivery_time || c.delivered_at;
+        const dest = c.buyer_delivery_address || c.delivery_address || c.buyer_district || 'Address';
+        return `
         <tr>
-          <td>#ASN-${c.id}</td>
+          <td>#ASN-${asnId}</td>
           <td>#ORD-${c.order_id}</td>
           <td>${escapeHtml(c.crop_name)} (${c.quantity} kg)</td>
-          <td>${escapeHtml(c.buyer_name || 'Buyer')} (${escapeHtml(c.delivery_address || 'Address')})</td>
-          <td>${c.delivered_at ? new Date(c.delivered_at).toLocaleString('en-IN') : 'Completed'}</td>
-          <td>${escapeHtml(c.notes || 'Delivered')}</td>
+          <td>${escapeHtml(c.buyer_name || 'Buyer')} (${escapeHtml(dest)})</td>
+          <td>${delTime ? new Date(delTime).toLocaleString('en-IN') : 'Completed'}</td>
+          <td>${escapeHtml(c.delivery_notes || c.notes || 'Delivered')}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     } catch (err) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#DC2626; padding:20px;">Failed to load trips.</td></tr>';
     }
@@ -556,7 +614,9 @@
     });
   }
 
-  // Initialize view
+  // Initialize view (verify live status first, then load active shipments)
+  syncDriverProfile();
   loadDriverActiveDeliveries();
+  setTimeout(initDeliveryMap, 250);
 
 })();
